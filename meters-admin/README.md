@@ -16,6 +16,8 @@ SPA на Vue 3 + Vite для сотрудников управляющей ко�
 | Vue Router | Маршрутизация SPA и защита маршрутов |
 | Pinia | Глобальные хранилища состояния |
 | Axios | HTTP-клиент с перехватчиками (токен, обработка 401) |
+| Chart.js + vue-chartjs | Графики на странице «Аналитика» |
+| Vitest | Unit-тесты |
 
 ## Запуск
 
@@ -23,7 +25,8 @@ SPA на Vue 3 + Vite для сотрудников управляющей ко�
 npm install
 npm run dev        # http://localhost:5173
 npm run dev -- --open
-npm run build      # production-сборка в dist/
+npm run build      # production-сборка в dist/ (base = /admin/, см. .env.production)
+npm test           # unit-тесты Vitest
 npm run format     # форматирование Prettier
 ```
 

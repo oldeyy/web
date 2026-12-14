@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { formatPhone, isPhoneComplete } from '@/utils/phone'
+import logoUrl from '@/assets/logo.png'
 
 const route = useRoute()
 const router = useRouter()
@@ -49,7 +50,7 @@ async function submit() {
 <template>
   <div class="login">
     <form class="card login__card" novalidate @submit.prevent="submit">
-      <img src="/logo.png" alt="" width="56" height="56" class="login__logo" />
+      <img :src="logoUrl" alt="" width="56" height="56" class="login__logo" />
       <h1>Вход в админ-панель</h1>
       <p class="muted">«Все счётчики» — управление показаниями</p>
 

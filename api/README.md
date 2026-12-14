@@ -1,4 +1,4 @@
-# REST API админ-панели «Все счётчики» (ПР №8)
+# REST API админ-панели «Все счётчики» (ПР №8–12)
 
 PHP 8.1+ (без фреймворков), MySQL/MariaDB через PDO, JWT (HS256, собственная реализация), CORS для Vue-приложения.
 
@@ -8,16 +8,24 @@ PHP 8.1+ (без фреймворков), MySQL/MariaDB через PDO, JWT (HS2
 api/
 ├── index.php          # FrontController — единая точка входа
 ├── routes.php         # таблица маршрутов и требуемых ролей
-├── config.php         # настройки (БД, JWT, CORS) из переменных окружения
-├── .htaccess          # перенаправление /api/* → index.php (Apache)
-├── dev-router.php     # то же для встроенного сервера PHP
-├── core/              # Request, Response, Router, Database, Jwt, Auth, Cors, Validator
-├── models/            # DAL: User, Meter, Tariff, Reading, Receipt, Notification, RevokedToken
-├── controllers/       # обработчики ресурсов
-└── tests/smoke.sh     # 50 проверок API (curl + jq)
+├── config.php         # настройки (БД, JWT, CORS, загрузки) из переменных окружения
+├── config.local.example.php  # образец локальных настроек для хостинга
+├── .htaccess          # перенаправление /api/* → index.php, запреты, параметры PHP (Apache)
+├── .user.ini          # параметры PHP для PHP-FPM
+├── dev-router.php     # маршрутизация для встроенного сервера PHP
+├── core/              # Request, Response, Router, Database, Jwt, Auth, Cors, Validator,
+│                      # ListQuery (пагинация), Upload (файлы), Audit (журнал)
+├── models/            # DAL: User, Meter, Tariff, Reading, Receipt, Notification, AuditLog, RevokedToken
+├── controllers/       # обработчики ресурсов, StatsController (аналитика)
+├── phpunit.xml
+└── tests/
+    ├── smoke.sh       # 71 проверка API (curl + jq)
+    └── unit/          # unit-тесты PHPUnit
 sql/
-├── schema.sql         # схема БД (7 таблиц)
-└── seed.sql           # тестовые данные
+├── schema.sql         # схема БД (8 таблиц)
+├── seed.sql           # тестовые данные (создаётся generate_seed.py)
+├── generate_seed.py   # генератор тестовых данных
+└── migrations/        # изменения схемы для существующей базы
 ```
 
 ## Установка
@@ -79,5 +87,9 @@ php -S localhost:8080 api/dev-router.php
 ## Тестирование
 
 ```sh
-bash api/tests/smoke.sh http://localhost:8080/api
+bash api/tests/smoke.sh http://localhost:8080/api   # 71 проверка работающего API
+cd api && phpunit                                   # 19 unit-тестов: JWT, Validator, ListQuery, телефоны
 ```
+
+Полное описание эндпоинтов, в том числе добавленных в ПР №10–12 (пагинация, фото, пользователи,
+журнал действий, статистика), — в корневом README.md.

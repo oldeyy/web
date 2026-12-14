@@ -6,12 +6,24 @@
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
+    # Служебные каталоги и тесты недоступны из браузера (403) — при любом пути установки
+    RewriteRule ^(core|models|controllers|tests)/ - [F,L]
+
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [QSA,L]
 </IfModule>
 
 # Служебные каталоги и конфигурация недоступны напрямую из браузера
-<FilesMatch "^(config(\.local)?\.php|dev-router\.php)$">
+<FilesMatch "^(config(\.local)?\.php|config\.local\.example\.php|dev-router\.php|routes\.php|phpunit\.xml|\.user\.ini)$">
     Require all denied
 </FilesMatch>
-RedirectMatch 403 ^/api/(core|models|controllers)/
+
+# Параметры PHP для хостинга с mod_php (ПР №12). На PHP-FPM те же значения берутся из .user.ini
+<IfModule mod_php.c>
+    php_flag display_errors Off
+    php_flag log_errors On
+    php_value upload_max_filesize 8M
+    php_value post_max_size 10M
+    php_value max_execution_time 30
+    php_value memory_limit 128M
+</IfModule>

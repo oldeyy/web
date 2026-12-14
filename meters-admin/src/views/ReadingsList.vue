@@ -145,8 +145,7 @@ async function confirmDelete() {
               >
                 № счётч.
               </SortableTh>
-              <th class="num">Пред.</th>
-              <th class="num">Текущ.</th>
+              <th class="num">Показания</th>
               <SortableTh
                 field="consumption"
                 :sort="params.sort"
@@ -183,8 +182,8 @@ async function confirmDelete() {
               <td>{{ r.userName }}</td>
               <td><ResourceBadge :resource="r.resource" /></td>
               <td>{{ r.meterNumber }}</td>
-              <td class="num">{{ formatNumber(r.prev) }}</td>
-              <td class="num">{{ formatNumber(r.current) }}</td>
+              <!-- предыдущие → текущие показания в одной ячейке, чтобы таблица помещалась на экран -->
+              <td class="num nowrap">{{ formatNumber(r.prev) }} → {{ formatNumber(r.current) }}</td>
               <td class="num">
                 {{ formatNumber(r.consumption) }} {{ RESOURCES[r.resource]?.unit }}
               </td>
@@ -239,7 +238,7 @@ async function confirmDelete() {
               </td>
             </tr>
             <tr v-if="!store.loading && !store.page.data.length">
-              <td colspan="11" class="table-empty">Показания не найдены</td>
+              <td colspan="10" class="table-empty">Показания не найдены</td>
             </tr>
           </tbody>
         </table>
@@ -303,6 +302,10 @@ async function confirmDelete() {
   display: block;
   max-width: 200px;
   font-size: 0.75rem;
+}
+
+.nowrap {
+  white-space: nowrap;
 }
 
 .loading {

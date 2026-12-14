@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import logoUrl from '@/assets/logo.png' // Vite подставит путь с учётом base (ПР №12)
 
 defineProps({ open: { type: Boolean, default: false } })
 defineEmits(['close'])
@@ -14,11 +15,12 @@ const publicUrl = import.meta.env.VITE_PUBLIC_URL || '/'
 // permission — право, без которого пункт меню скрыт (ПР №11, см. utils/permissions.js)
 const links = [
   { to: '/dashboard', label: 'Дашборд', icon: '▦' },
+  { to: '/analytics', label: 'Аналитика', icon: '📊' },
   { to: '/readings', label: 'Показания', icon: '✎' },
   { to: '/meters', label: 'Счётчики', icon: '⏲' },
   { to: '/users', label: 'Пользователи', icon: '☺', permission: 'users.view' },
   { to: '/tariffs', label: 'Тарифы', icon: '₽' },
-  { to: '/receipts', label: 'Квитанции', icon: '▤' },
+  { to: '/receipts', label: 'Квитанции', icon: '🧾' },
   { to: '/audit', label: 'Журнал действий', icon: '☰', permission: 'audit.view' },
 ]
 
@@ -37,7 +39,7 @@ async function logout() {
   <aside :class="['sidebar', { 'sidebar--open': open }]">
     <div class="sidebar__inner">
       <RouterLink to="/dashboard" class="sidebar__logo">
-        <img src="/logo.png" alt="" width="32" height="32" />
+        <img :src="logoUrl" alt="" width="32" height="32" />
         <span>Все счётчики<small>Админ-панель</small></span>
       </RouterLink>
 

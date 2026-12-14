@@ -20,6 +20,12 @@ $router->get('/auth/me', [AuthController::class, 'me'], $staff);
 // Дашборд
 $router->get('/dashboard', [DashboardController::class, 'index'], $staff);
 
+// Аналитика (ПР №12)
+$router->get('/stats/overview', [StatsController::class, 'overview'], $staff);
+$router->get('/stats/monthly', [StatsController::class, 'monthly'], $staff);
+$router->get('/stats/top', [StatsController::class, 'top'], $staff);
+$router->get('/stats/activity', [StatsController::class, 'activity'], $staff);
+
 // Показания
 $router->get('/readings', [ReadingsController::class, 'index'], $staff);
 $router->post('/readings', [ReadingsController::class, 'store'], $staff);

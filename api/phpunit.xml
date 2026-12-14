@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Конфигурация PHPUnit (ПР №12). Запуск из каталога api/:  phpunit -->
+<phpunit bootstrap="tests/unit/bootstrap.php" colors="true" testdox="true">
+    <testsuites>
+        <testsuite name="API unit tests">
+            <directory>tests/unit</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

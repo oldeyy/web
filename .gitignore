@@ -1,2 +1,8 @@
 # Локальные настройки API (пароли БД, секрет JWT)
 api/config.local.php
+
+# Сборка релиза (deploy/build.sh)
+build/
+
+# Кеш PHPUnit
+.phpunit.result.cache

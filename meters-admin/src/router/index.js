@@ -12,6 +12,9 @@ import Login from '@/views/Login.vue'
 import NotFound from '@/views/NotFound.vue'
 import Forbidden from '@/views/Forbidden.vue'
 import AuditLog from '@/views/AuditLog.vue'
+// Страница с графиками загружается отдельным файлом только при первом переходе на неё (ПР №12):
+// Chart.js весит ~200 КБ, и остальным страницам он не нужен
+const Analytics = () => import('@/views/Analytics.vue')
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -26,6 +29,12 @@ const router = createRouter({
       name: 'dashboard',
       component: Dashboard,
       meta: { requiresAuth: true, title: 'Дашборд' },
+    },
+    {
+      path: '/analytics',
+      name: 'analytics',
+      component: Analytics,
+      meta: { requiresAuth: true, title: 'Аналитика' },
     },
     {
       path: '/readings',
