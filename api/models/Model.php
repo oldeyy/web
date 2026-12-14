@@ -16,6 +16,18 @@ abstract class Model
     /** Типы полей API для приведения: int | float | bool | null-строка по умолчанию. */
     protected const CASTS = [];
 
+    /**
+     * Белый список сортировки для постраничных списков (ПР №10):
+     * поле API => SQL-выражение. Только эти выражения могут попасть в ORDER BY.
+     */
+    protected const SORTABLE = [];
+
+    /** SQL-выражения, по которым ищет параметр q (через LIKE). */
+    protected const SEARCHABLE = [];
+
+    /** Поле сортировки по умолчанию (ключ из SORTABLE). */
+    protected const DEFAULT_SORT = 'id';
+
     /** SELECT, используемый для чтения (может содержать JOIN). Столбцы — в именах API. */
     protected static function selectSql(): string
     {
@@ -128,6 +140,57 @@ abstract class Model
     {
         static::findOrFail($id);
         static::db()->prepare('DELETE FROM ' . static::TABLE . ' WHERE id = :id')->execute(['id' => $id]);
+    }
+
+    /**
+     * Постраничный список (ПР №10).
+     *
+     * @param ListQuery $list   страница, сортировка, поиск
+     * @param array     $where  дополнительные условия фильтрации (SQL с именованными параметрами)
+     * @param array     $params значения параметров для $where
+     * @return array { data: [...записи страницы], meta: { page, perPage, total, pages, sort, order } }
+     */
+    public static function paginate(ListQuery $list, array $where = [], array $params = []): array
+    {
+        // Поиск: строка q ищется в каждом столбце из SEARCHABLE — «найти Петрова или номер 53048»
+        if ($list->q !== '' && static::SEARCHABLE) {
+            $like = [];
+            foreach (static::SEARCHABLE as $i => $expr) {
+                $like[] = "$expr LIKE :q$i";
+                $params["q$i"] = '%' . $list->q . '%';
+            }
+            $where[] = '(' . implode(' OR ', $like) . ')';
+        }
+        $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+
+        // 1) Общее количество записей с учётом фильтров — нужно для подсчёта страниц
+        $countStmt = static::db()->prepare('SELECT COUNT(*) FROM (' . static::selectSql() . $whereSql . ') AS x');
+        $countStmt->execute($params);
+        $total = (int) $countStmt->fetchColumn();
+
+        // 2) Сама страница: ORDER BY только из белого списка, LIMIT/OFFSET — целые числа
+        $orderBy = static::SORTABLE[$list->sort] . ' ' . strtoupper($list->order) . ', t.id ' . strtoupper($list->order);
+        $sql = static::selectSql() . $whereSql . " ORDER BY $orderBy LIMIT {$list->perPage} OFFSET {$list->offset()}";
+        $stmt = static::db()->prepare($sql);
+        $stmt->execute($params);
+
+        return [
+            'data' => array_map([static::class, 'cast'], $stmt->fetchAll()),
+            'meta' => [
+                'page'    => $list->page,
+                'perPage' => $list->perPage,
+                'total'   => $total,
+                'pages'   => max(1, (int) ceil($total / $list->perPage)),
+                'sort'    => $list->sort,
+                'order'   => $list->order,
+            ],
+        ];
+    }
+
+    /** Параметры списка для этой модели (белый список сортировки берётся из SORTABLE). */
+    public static function listQuery(array $query, string $defaultOrder = 'desc'): ListQuery
+    {
+        return ListQuery::from($query, array_keys(static::SORTABLE), static::DEFAULT_SORT, $defaultOrder);
     }
 
     public static function count(string $where = '1', array $params = []): int

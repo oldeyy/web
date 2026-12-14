@@ -4,11 +4,13 @@ import { useTariffsStore } from '@/stores/tariffs'
 import { useAuthStore } from '@/stores/auth'
 import ResourceBadge from '@/components/ResourceBadge.vue'
 import BaseModal from '@/components/BaseModal.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { RESOURCES, formatDate, formatMoney } from '@/utils/format'
 
 const store = useTariffsStore()
 const authStore = useAuthStore() // изменять тарифы может только администратор
 const editing = ref(null)
+const deleting = ref(null) // тариф, ожидающий подтверждения удаления
 
 onMounted(() => {
   store.fetchAll()
@@ -40,8 +42,14 @@ async function save() {
   }
 }
 
-function remove(tariff) {
-  if (confirm(`Удалить тариф «${tariff.name}»?`)) store.remove(tariff.id).catch(() => {})
+async function confirmDelete() {
+  try {
+    await store.remove(deleting.value.id)
+  } catch {
+    // текст ошибки показан над таблицей
+  } finally {
+    deleting.value = null
+  }
 }
 </script>
 
@@ -93,7 +101,7 @@ function remove(tariff) {
                   <button class="btn btn--sm btn--ghost" title="Редактировать" @click="openForm(t)">
                     ✎
                   </button>
-                  <button class="btn btn--sm btn--ghost" title="Удалить" @click="remove(t)">
+                  <button class="btn btn--sm btn--ghost" title="Удалить" @click="deleting = t">
                     🗑
                   </button>
                 </div>
@@ -152,5 +160,13 @@ function remove(tariff) {
         </div>
       </form>
     </BaseModal>
+
+    <ConfirmDialog
+      v-if="deleting"
+      title="Удалить тариф?"
+      :message="`Тариф «${deleting.name}» будет удалён. Уже переданные показания сохранят тариф, по которому они были рассчитаны.`"
+      @confirm="confirmDelete"
+      @cancel="deleting = null"
+    />
   </section>
 </template>

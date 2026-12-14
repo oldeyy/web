@@ -27,6 +27,8 @@ $router->get('/readings/{id}', [ReadingsController::class, 'show'], $staff);
 $router->put('/readings/{id}', [ReadingsController::class, 'update'], $staff);
 $router->patch('/readings/{id}/status', [ReadingsController::class, 'setStatus'], $staff);
 $router->delete('/readings/{id}', [ReadingsController::class, 'destroy'], $staff);
+$router->post('/readings/{id}/photo', [ReadingsController::class, 'uploadPhoto'], $staff);     // ПР №10
+$router->delete('/readings/{id}/photo', [ReadingsController::class, 'deletePhoto'], $staff);   // ПР №10
 
 // Счётчики
 $router->get('/meters', [MetersController::class, 'index'], $staff);

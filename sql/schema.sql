@@ -5,7 +5,7 @@ CREATE DATABASE IF NOT EXISTS meters CHARACTER SET utf8mb4 COLLATE utf8mb4_unico
 USE meters;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS revoked_tokens, notifications, receipts, readings, tariffs, meters, users;
+DROP TABLE IF EXISTS audit_log, revoked_tokens, notifications, receipts, readings, tariffs, meters, users;
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- Пользователи: абоненты и сотрудники. Вход по номеру телефона (хранится как 7XXXXXXXXXX)
@@ -56,6 +56,7 @@ CREATE TABLE readings (
     responsible   VARCHAR(150) NOT NULL COMMENT 'ответственный за снятие',
     status        ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
     comment       VARCHAR(255) NOT NULL DEFAULT '' COMMENT 'причина отклонения',
+    photo         VARCHAR(255) NULL COMMENT 'фото счётчика: путь относительно каталога uploads/ (ПР №10)',
     created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_readings_meter FOREIGN KEY (meter_id) REFERENCES meters (id) ON DELETE RESTRICT,
     CONSTRAINT chk_readings_values CHECK (current_value >= prev_value),
@@ -90,4 +91,19 @@ CREATE TABLE notifications (
 CREATE TABLE revoked_tokens (
     jti        CHAR(32) PRIMARY KEY,
     expires_at DATETIME NOT NULL
+) ENGINE=InnoDB;
+
+-- Журнал действий сотрудников (ПР №11): кто, что и когда изменил в админ-панели
+CREATE TABLE audit_log (
+    id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id    INT UNSIGNED NULL COMMENT 'кто выполнил действие',
+    action     VARCHAR(50)  NOT NULL COMMENT 'код действия, например reading.approve',
+    entity     VARCHAR(30)  NULL COMMENT 'тип изменённой записи: readings, users, ...',
+    entity_id  INT UNSIGNED NULL COMMENT 'id изменённой записи',
+    details    JSON NULL COMMENT 'подробности: старое и новое значение и т.п.',
+    ip         VARCHAR(45)  NULL COMMENT 'IP-адрес, с которого выполнено действие',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_audit_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL,
+    INDEX idx_audit_created (created_at),
+    INDEX idx_audit_action (action)
 ) ENGINE=InnoDB;

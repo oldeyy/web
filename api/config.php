@@ -25,6 +25,13 @@ $config = [
             getenv('CORS_ALLOWED_ORIGINS') ?: 'http://localhost:5173,http://127.0.0.1:5173'
         ))),
     ],
+    'uploads' => [
+        // Каталог для загруженных файлов (фото счётчиков) — uploads/ в корне сайта
+        'dir'      => getenv('UPLOADS_DIR') ?: dirname(__DIR__) . '/uploads',
+        // Адрес каталога в браузере; по умолчанию вычисляется из адреса запроса
+        'url'      => getenv('UPLOADS_URL') ?: null,
+        'max_size' => 5 * 1024 * 1024, // 5 МБ
+    ],
     'debug' => getenv('API_DEBUG') === '1',
 ];
 

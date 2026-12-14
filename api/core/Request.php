@@ -37,6 +37,19 @@ class Request
         );
     }
 
+    /**
+     * Адрес сайта, на котором работает API, без /api: http://localhost:8080 или https://site.ru/sub.
+     * Нужен, чтобы отдавать клиенту полные ссылки на загруженные файлы.
+     */
+    public static function siteUrl(): string
+    {
+        $https = ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+        $uriPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+        $base = preg_replace('#/api(/.*)?$#', '', $uriPath);   // всё, что стоит перед /api
+        return ($https ? 'https' : 'http') . '://' . $host . rtrim($base, '/');
+    }
+
     public function header(string $name): string
     {
         return $this->headers[strtolower($name)] ?? '';

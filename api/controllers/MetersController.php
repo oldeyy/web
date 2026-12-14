@@ -5,7 +5,13 @@ class MetersController
     /** GET /api/meters?resource=&userId=&status= */
     public function index(Request $request): void
     {
-        Response::json(Meter::all(array_intersect_key($request->query, array_flip(['resource', 'userId', 'status']))));
+        // Без ?page= — полный список (нужен формам для выпадающего списка счётчиков)
+        if (!ListQuery::requested($request->query)) {
+            Response::json(Meter::all(array_intersect_key($request->query, array_flip(['resource', 'userId', 'status']))));
+        }
+        // С ?page= — постраничный список с сортировкой и поиском (ПР №10)
+        [$where, $params] = Meter::filters($request->query);
+        Response::json(Meter::paginate(Meter::listQuery($request->query, 'asc'), $where, $params));
     }
 
     public function show(Request $request): void

@@ -2,10 +2,19 @@
 /** CRUD показаний счётчиков и модерация (принять / отклонить). */
 class ReadingsController
 {
-    /** GET /api/readings?status=&resource=&meterId= */
+    /**
+     * GET /api/readings?status=&resource=&meterId=&from=&to=
+     * С параметром page — постраничный список с сортировкой и поиском (ПР №10):
+     *   ?page=1&perPage=20&sort=date&order=desc&q=Петров  →  { data: [...], meta: {...} }
+     * Без page — полный массив, как раньше (так работают дашборд и старые клиенты).
+     */
     public function index(Request $request): void
     {
-        Response::json(Reading::search($request->query));
+        if (!ListQuery::requested($request->query)) {
+            Response::json(Reading::search($request->query));
+        }
+        [$where, $params] = Reading::filters($request->query);
+        Response::json(Reading::paginate(Reading::listQuery($request->query), $where, $params));
     }
 
     public function show(Request $request): void
@@ -47,8 +56,30 @@ class ReadingsController
 
     public function destroy(Request $request): void
     {
+        $reading = Reading::findOrFail($request->id());
         Reading::delete($request->id());
+        Upload::delete($reading['photo']);   // вместе с показанием удаляем и его фото
         Response::noContent();
+    }
+
+    /**
+     * POST /api/readings/{id}/photo — загрузка фото счётчика (multipart/form-data, поле photo).
+     * Старое фото, если было, удаляется с диска.
+     */
+    public function uploadPhoto(Request $request): void
+    {
+        $reading = Reading::findOrFail($request->id());
+        $path = Upload::saveImage('photo', 'readings', 'r' . $reading['id']);
+        Upload::delete($reading['photo']);
+        Response::json(Reading::setPhoto($reading['id'], $path));
+    }
+
+    /** DELETE /api/readings/{id}/photo — удалить фото показания. */
+    public function deletePhoto(Request $request): void
+    {
+        $reading = Reading::findOrFail($request->id());
+        Upload::delete($reading['photo']);
+        Response::json(Reading::setPhoto($reading['id'], null));
     }
 
     /** Общие правила для создания и изменения; тариф по умолчанию — действующий для ресурса. */

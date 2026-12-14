@@ -93,6 +93,26 @@ req POST /notifications '{"userId":null,"message":"Тестовая рассыл
 req GET /dashboard '' "$ADMIN";                                        check 'GET /dashboard' 200 $CODE
 echo "     $(echo "$BODY" | jq -c .stats)"
 
+echo "== ПР №10: пагинация, сортировка, поиск, фото"
+req GET '/readings?page=2&perPage=5&sort=amount&order=desc' '' "$ADMIN"; check 'GET /readings?page=2&perPage=5&sort=amount' 200 $CODE
+check 'meta: страница 2 по 5 записей' '2 5' "$(echo "$BODY" | jq -r '"\(.meta.page) \(.meta.perPage)"')"
+check 'Сортировка по сумме по убыванию' true "$(echo "$BODY" | jq '[.data[].amount] | . == (sort | reverse)')"
+req GET '/readings?page=1&sort=id;DROP%20TABLE%20users' '' "$ADMIN"; check 'Недопустимое поле сортировки заменено на date' date "$(echo "$BODY" | jq -r .meta.sort)"
+CODE=$(curl -s -o /tmp/api_body -w '%{http_code}' -G "$API/meters" --data-urlencode 'q=Ленина' -d page=1 -H "Authorization: Bearer $ADMIN")
+check 'Поиск счётчиков ?q=Ленина' 200 $CODE
+req GET '/receipts?page=1&status=unpaid' '' "$ADMIN"; check 'Квитанции: итог по фильтру в meta' true "$(echo "$BODY" | jq '.meta.totalAmount > 0')"
+IMG=$(mktemp --suffix=.jpg); FAKE=$(mktemp --suffix=.jpg)
+# небольшая настоящая картинка JPEG (через расширение GD); если GD нет — берём демо-фото
+php -r 'imagejpeg(imagecreatetruecolor(40, 30), $argv[1]);' "$IMG" 2>/dev/null || cp "$(dirname "$0")/../../uploads/readings/sample-1.jpg" "$IMG"
+printf '<?php echo 1; ?>' > "$FAKE"
+CODE=$(curl -s -o /tmp/api_body -w '%{http_code}' -X POST "$API/readings/1/photo" -H "Authorization: Bearer $ADMIN" -F "photo=@$IMG")
+check 'POST /readings/1/photo (картинка)' 200 $CODE
+check 'В ответе ссылка на фото' true "$(jq '.photoUrl | startswith("http")' /tmp/api_body)"
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/readings/1/photo" -H "Authorization: Bearer $ADMIN" -F "photo=@$FAKE")
+check 'PHP-файл под видом .jpg отклонён' 422 $CODE
+req DELETE /readings/1/photo '' "$ADMIN";                             check 'DELETE /readings/1/photo' 200 $CODE
+rm -f "$IMG" "$FAKE"
+
 echo "== Прочие ошибки"
 req GET /unknown '' "$ADMIN";                                          check 'Неизвестный маршрут' 404 $CODE
 req PATCH /readings '' "$ADMIN";                                       check 'Неподдерживаемый метод' 405 $CODE
