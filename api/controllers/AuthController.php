@@ -32,6 +32,7 @@ class AuthController
             'role' => $user['role'],
         ]);
         $payload = Jwt::decode($token);
+        Audit::log((int) $user['id'], 'auth.login');   // успешный вход — в журнал (ПР №11)
 
         Response::json([
             'accessToken' => $token,
@@ -45,6 +46,7 @@ class AuthController
     public function logout(Request $request): void
     {
         RevokedToken::revoke($request->user['jti'], (int) $request->user['exp']);
+        Audit::log((int) $request->user['sub'], 'auth.logout');
         Response::noContent();
     }
 

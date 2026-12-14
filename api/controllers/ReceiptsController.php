@@ -5,7 +5,15 @@ class ReceiptsController
     /** GET /api/receipts?status=&period=&userId= */
     public function index(Request $request): void
     {
-        Response::json(Receipt::all(array_intersect_key($request->query, array_flip(['status', 'period', 'userId'])), 't.period DESC, t.id'));
+        if (!ListQuery::requested($request->query)) {
+            Response::json(Receipt::all(array_intersect_key($request->query, array_flip(['status', 'period', 'userId'])), 't.period DESC, t.id'));
+        }
+        // Постраничный список (ПР №10); дополнительно — итог по фильтру и список периодов для фильтра
+        [$where, $params] = Receipt::filters($request->query);
+        $result = Receipt::paginate(Receipt::listQuery($request->query), $where, $params);
+        $result['meta']['totalAmount'] = Receipt::total($where, $params);
+        $result['meta']['periods'] = Receipt::periods();
+        Response::json($result);
     }
 
     public function show(Request $request): void
@@ -16,9 +24,11 @@ class ReceiptsController
     /** PUT /api/receipts/{id}  { status } */
     public function update(Request $request): void
     {
-        Receipt::findOrFail($request->id());
+        $old = Receipt::findOrFail($request->id());
         $data = $request->json();
         (new Validator($data))->required('status')->in('status', Receipt::STATUSES)->validate();
-        Response::json(Receipt::update($request->id(), ['status' => $data['status']]));
+        $receipt = Receipt::update($request->id(), ['status' => $data['status']]);
+        Audit::log((int) $request->user['sub'], 'receipt.update', 'receipts', $receipt['id'], ['from' => $old['status'], 'to' => $receipt['status']]);
+        Response::json($receipt);
     }
 }

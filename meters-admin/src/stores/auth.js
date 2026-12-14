@@ -2,6 +2,7 @@ import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import api from '@/services/api'
 import { apiErrorMessage } from '@/services/errors'
+import { can as roleCan } from '@/utils/permissions'
 import {
   loadSession,
   saveSession,
@@ -31,6 +32,9 @@ export const useAuthStore = defineStore('auth', () => {
     Boolean(token.value) && (!expiresAt.value || expiresAt.value > Date.now())
   const isAuthenticated = computed(() => Boolean(token.value) && isTokenAlive())
   const isAdmin = computed(() => user.value?.role === 'admin')
+
+  /** Разрешено ли текущему пользователю действие (ПР №11): authStore.can('users.manage'). */
+  const can = (permission) => roleCan(user.value?.role, permission)
 
   /** Таймер автоматического выхода в момент истечения токена. */
   function scheduleExpiry() {
@@ -127,6 +131,7 @@ export const useAuthStore = defineStore('auth', () => {
     expired,
     isAuthenticated,
     isAdmin,
+    can,
     login,
     verify,
     logout,

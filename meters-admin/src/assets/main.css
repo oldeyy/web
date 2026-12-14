@@ -98,6 +98,12 @@ h2 {
   grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
 }
 
+/* Карточки в сетке не должны раздвигать колонку по ширине своего содержимого
+   (например, холста графика) — иначе содержимое вылезает за край (ПР №12) */
+.grid > * {
+  min-width: 0;
+}
+
 .grid--main {
   grid-template-columns: 2fr 1fr;
 }
@@ -280,14 +286,14 @@ h2 {
   text-transform: uppercase;
   letter-spacing: 0.02em;
   color: var(--gray-500);
-  padding: 0.6rem 0.75rem;
+  padding: 0.6rem 0.6rem;
   border-bottom: 1px solid var(--gray-200);
   background: var(--gray-50);
   white-space: nowrap;
 }
 
 .table td {
-  padding: 0.65rem 0.75rem;
+  padding: 0.65rem 0.6rem;
   border-bottom: 1px solid var(--gray-100);
   vertical-align: middle;
 }

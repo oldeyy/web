@@ -10,7 +10,18 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
 
   return {
-    plugins: [vue(), vueDevTools()],
+    // Базовый путь приложения: при разработке '/', на хостинге '/admin/' (.env.production, ПР №12).
+    // От него зависят адреса файлов сборки и маршруты роутера (createWebHistory(BASE_URL)).
+    base: env.VITE_BASE || '/',
+
+    // Vue DevTools нужен только в браузере при разработке — в тестах и production-сборке не подключаем
+    plugins: [vue(), ...(mode === 'development' ? [vueDevTools()] : [])],
+
+    // Unit-тесты Vitest (ПР №12): npm test
+    test: {
+      environment: 'node',
+      include: ['tests/unit/**/*.test.js'],
+    },
 
     resolve: {
       alias: {

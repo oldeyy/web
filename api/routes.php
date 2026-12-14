@@ -20,6 +20,12 @@ $router->get('/auth/me', [AuthController::class, 'me'], $staff);
 // Дашборд
 $router->get('/dashboard', [DashboardController::class, 'index'], $staff);
 
+// Аналитика (ПР №12)
+$router->get('/stats/overview', [StatsController::class, 'overview'], $staff);
+$router->get('/stats/monthly', [StatsController::class, 'monthly'], $staff);
+$router->get('/stats/top', [StatsController::class, 'top'], $staff);
+$router->get('/stats/activity', [StatsController::class, 'activity'], $staff);
+
 // Показания
 $router->get('/readings', [ReadingsController::class, 'index'], $staff);
 $router->post('/readings', [ReadingsController::class, 'store'], $staff);
@@ -27,6 +33,8 @@ $router->get('/readings/{id}', [ReadingsController::class, 'show'], $staff);
 $router->put('/readings/{id}', [ReadingsController::class, 'update'], $staff);
 $router->patch('/readings/{id}/status', [ReadingsController::class, 'setStatus'], $staff);
 $router->delete('/readings/{id}', [ReadingsController::class, 'destroy'], $staff);
+$router->post('/readings/{id}/photo', [ReadingsController::class, 'uploadPhoto'], $staff);     // ПР №10
+$router->delete('/readings/{id}/photo', [ReadingsController::class, 'deletePhoto'], $staff);   // ПР №10
 
 // Счётчики
 $router->get('/meters', [MetersController::class, 'index'], $staff);
@@ -37,10 +45,14 @@ $router->delete('/meters/{id}', [MetersController::class, 'destroy'], $staff);
 
 // Пользователи
 $router->get('/users', [UsersController::class, 'index'], $staff);
+$router->post('/users', [UsersController::class, 'store'], $admin);                   // ПР №11: новый сотрудник
 $router->get('/users/{id}', [UsersController::class, 'show'], $staff);
 $router->put('/users/{id}', [UsersController::class, 'update'], $staff);
 $router->put('/users/{id}/role', [UsersController::class, 'setRole'], $admin);
 $router->delete('/users/{id}', [UsersController::class, 'destroy'], $admin);
+
+// Журнал действий сотрудников (ПР №11) — только администратор
+$router->get('/audit-log', [AuditController::class, 'index'], $admin);
 
 // Уведомления
 $router->get('/notifications', [NotificationsController::class, 'index'], $staff);

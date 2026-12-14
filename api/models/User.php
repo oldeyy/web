@@ -17,6 +17,47 @@ class User extends Model
     public const STAFF_ROLES = ['admin', 'operator'];
     public const STATUSES = ['active', 'blocked'];
 
+    /** Сортировка постраничного списка (ПР №11). */
+    protected const SORTABLE = [
+        'name'      => 't.name',
+        'role'      => 't.role',
+        'status'    => 't.status',
+        'createdAt' => 't.created_at',
+    ];
+    /** Поиск ?q= : по ФИО, телефону, лицевому счёту и адресу. */
+    protected const SEARCHABLE = ['t.name', 't.phone', 't.account', 't.address'];
+    protected const DEFAULT_SORT = 'name';
+
+    /** Фильтры: ?role=&status= */
+    public static function filters(array $q): array
+    {
+        $where = [];
+        $params = [];
+        if (in_array($q['role'] ?? '', self::ROLES, true)) {
+            $where[] = 't.role = :role';
+            $params['role'] = $q['role'];
+        }
+        if (in_array($q['status'] ?? '', self::STATUSES, true)) {
+            $where[] = 't.status = :status';
+            $params['status'] = $q['status'];
+        }
+        return [$where, $params];
+    }
+
+    /** Создание учётной записи сотрудника: пароль сохраняется только в виде хэша (bcrypt). */
+    public static function createStaff(string $name, string $phone, string $password, string $role): array
+    {
+        static::db()->prepare(
+            'INSERT INTO users (name, phone, password_hash, role, status) VALUES (:name, :phone, :hash, :role, \'active\')'
+        )->execute([
+            'name'  => $name,
+            'phone' => self::normalizePhone($phone),
+            'hash'  => password_hash($password, PASSWORD_DEFAULT),
+            'role'  => $role,
+        ]);
+        return static::find((int) static::db()->lastInsertId());
+    }
+
     /** Приводит номер к виду 7XXXXXXXXXX: «+7 (900) 000-00-01», «8 900 …» → «79000000001». */
     public static function normalizePhone(string $phone): string
     {

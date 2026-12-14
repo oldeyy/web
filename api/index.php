@@ -20,6 +20,11 @@ if ($request->method === 'OPTIONS') {
 
 Database::configure($config['db']);
 Jwt::configure($config['jwt']['secret'], $config['jwt']['ttl']);
+Upload::configure(
+    $config['uploads']['dir'],
+    $config['uploads']['url'] ?? Request::siteUrl() . '/uploads',
+    $config['uploads']['max_size']
+);
 
 $router = require __DIR__ . '/routes.php';
 

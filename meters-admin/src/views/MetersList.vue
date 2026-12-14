@@ -2,32 +2,33 @@
 import { computed, onMounted, ref } from 'vue'
 import { useMetersStore } from '@/stores/meters'
 import { useUsersStore } from '@/stores/users'
+import { useListQuery } from '@/composables/useListQuery'
 import ResourceBadge from '@/components/ResourceBadge.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import BaseModal from '@/components/BaseModal.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import SortableTh from '@/components/SortableTh.vue'
+import AppPagination from '@/components/AppPagination.vue'
 import { RESOURCES, METER_STATUSES, formatDate } from '@/utils/format'
 
 const store = useMetersStore()
 const usersStore = useUsersStore()
 
-const search = ref('')
-const resource = ref('')
+// Постраничный список с сервера; параметры — в адресной строке (ПР №10)
+const list = useListQuery(
+  { sort: 'number', order: 'asc', resource: '', status: '' },
+  (params, options) => store.fetchPage(params, options),
+)
+const { params } = list
+
 const editing = ref(null) // редактируемая запись (null — модальное окно закрыто)
+const deleting = ref(null) // счётчик, ожидающий подтверждения удаления
+const busy = ref(false)
 
 const abonents = computed(() => usersStore.items.filter((u) => u.role === 'abonent'))
 
-const filtered = computed(() =>
-  store.items
-    .filter((m) => !resource.value || m.resource === resource.value)
-    .filter((m) => {
-      const q = search.value.trim().toLowerCase()
-      return !q || m.number.includes(q) || m.userName?.toLowerCase().includes(q)
-    }),
-)
-
 onMounted(() => {
-  store.fetchAll()
-  usersStore.fetchAll()
+  usersStore.fetchAll() // список абонентов для формы (из кеша, если уже загружен)
 })
 
 function openForm(meter = null) {
@@ -47,17 +48,30 @@ function openForm(meter = null) {
 async function save() {
   const { id, number, resource, userId, installedAt, verifiedUntil, status } = editing.value
   const payload = { number, resource, userId: Number(userId), installedAt, verifiedUntil, status }
+  busy.value = true
   try {
     if (id) await store.update(id, payload)
     else await store.create(payload)
     editing.value = null
+    await list.reload() // новый счётчик должен появиться в списке на своём месте
   } catch {
     // ошибка (например, дубликат номера) показывается в модальном окне
+  } finally {
+    busy.value = false
   }
 }
 
-function remove(meter) {
-  if (confirm(`Удалить счётчик № ${meter.number}?`)) store.remove(meter.id).catch(() => {})
+async function confirmDelete() {
+  busy.value = true
+  try {
+    await store.remove(deleting.value.id)
+    await list.reload()
+  } catch {
+    // например, 409: у счётчика есть показания — текст ошибки над таблицей
+  } finally {
+    busy.value = false
+    deleting.value = null
+  }
 }
 </script>
 
@@ -76,31 +90,94 @@ function remove(meter) {
     </div>
     <div class="card">
       <div class="filters">
-        <input v-model="search" class="input" type="search" placeholder="№ счётчика или абонент" />
-        <select v-model="resource" class="select" aria-label="Ресурс">
+        <input
+          :value="params.q"
+          class="input"
+          type="search"
+          placeholder="№ счётчика, абонент или адрес"
+          @input="list.setSearch($event.target.value)"
+        />
+        <select
+          :value="params.resource"
+          class="select"
+          aria-label="Ресурс"
+          @change="list.setFilter('resource', $event.target.value)"
+        >
           <option value="">Все ресурсы</option>
           <option v-for="(r, key) in RESOURCES" :key="key" :value="key">{{ r.label }}</option>
         </select>
+        <select
+          :value="params.status"
+          class="select"
+          aria-label="Статус"
+          @change="list.setFilter('status', $event.target.value)"
+        >
+          <option value="">Все статусы</option>
+          <option v-for="(st, key) in METER_STATUSES" :key="key" :value="key">
+            {{ st.label }}
+          </option>
+        </select>
       </div>
 
-      <p v-if="store.loading" class="muted">Загрузка…</p>
-      <div v-else-if="store.error" class="alert alert--error">{{ store.error }}</div>
+      <div v-if="store.error" class="alert alert--error">{{ store.error }}</div>
       <div v-else class="table-wrap">
         <table class="table">
           <thead>
             <tr>
-              <th>№ счётчика</th>
-              <th>Ресурс</th>
-              <th>Абонент</th>
+              <SortableTh
+                field="number"
+                :sort="params.sort"
+                :order="params.order"
+                @sort="list.setSort"
+              >
+                № счётчика
+              </SortableTh>
+              <SortableTh
+                field="resource"
+                :sort="params.sort"
+                :order="params.order"
+                @sort="list.setSort"
+              >
+                Ресурс
+              </SortableTh>
+              <SortableTh
+                field="userName"
+                :sort="params.sort"
+                :order="params.order"
+                @sort="list.setSort"
+              >
+                Абонент
+              </SortableTh>
               <th>Адрес</th>
-              <th>Установлен</th>
-              <th>Поверка до</th>
-              <th>Статус</th>
+              <SortableTh
+                field="installedAt"
+                :sort="params.sort"
+                :order="params.order"
+                @sort="list.setSort"
+              >
+                Установлен
+              </SortableTh>
+              <SortableTh
+                field="verifiedUntil"
+                :sort="params.sort"
+                :order="params.order"
+                @sort="list.setSort"
+              >
+                Поверка до
+              </SortableTh>
+              <SortableTh
+                field="status"
+                :sort="params.sort"
+                :order="params.order"
+                @sort="list.setSort"
+              >
+                Статус
+              </SortableTh>
               <th class="num">Действия</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="m in filtered" :key="m.id">
+            <tr v-for="m in store.page.data" :key="m.id">
               <td>
                 <strong>{{ m.number }}</strong>
               </td>
@@ -115,19 +192,35 @@ function remove(meter) {
                   <button class="btn btn--sm btn--ghost" title="Редактировать" @click="openForm(m)">
                     ✎
                   </button>
-                  <button class="btn btn--sm btn--ghost" title="Удалить" @click="remove(m)">
+                  <button class="btn btn--sm btn--ghost" title="Удалить" @click="deleting = m">
                     🗑
                   </button>
                 </div>
               </td>
             </tr>
-            <tr v-if="!filtered.length">
+            <tr v-if="!store.loading && !store.page.data.length">
               <td colspan="8" class="table-empty">Счётчики не найдены</td>
             </tr>
           </tbody>
         </table>
       </div>
+
+      <AppPagination
+        v-if="store.page.meta"
+        :meta="store.page.meta"
+        @update:page="list.setPage"
+        @update:per-page="list.setPerPage"
+      />
     </div>
+
+    <ConfirmDialog
+      v-if="deleting"
+      title="Удалить счётчик?"
+      :message="`Счётчик № ${deleting.number} (${deleting.userName}) будет удалён. Если по нему уже есть показания, сервер запретит удаление — такой счётчик нужно вывести из эксплуатации.`"
+      :busy="busy"
+      @confirm="confirmDelete"
+      @cancel="deleting = null"
+    />
 
     <BaseModal
       v-if="editing"

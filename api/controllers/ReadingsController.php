@@ -2,10 +2,19 @@
 /** CRUD показаний счётчиков и модерация (принять / отклонить). */
 class ReadingsController
 {
-    /** GET /api/readings?status=&resource=&meterId= */
+    /**
+     * GET /api/readings?status=&resource=&meterId=&from=&to=
+     * С параметром page — постраничный список с сортировкой и поиском (ПР №10):
+     *   ?page=1&perPage=20&sort=date&order=desc&q=Петров  →  { data: [...], meta: {...} }
+     * Без page — полный массив, как раньше (так работают дашборд и старые клиенты).
+     */
     public function index(Request $request): void
     {
-        Response::json(Reading::search($request->query));
+        if (!ListQuery::requested($request->query)) {
+            Response::json(Reading::search($request->query));
+        }
+        [$where, $params] = Reading::filters($request->query);
+        Response::json(Reading::paginate(Reading::listQuery($request->query), $where, $params));
     }
 
     public function show(Request $request): void
@@ -17,15 +26,19 @@ class ReadingsController
     public function store(Request $request): void
     {
         $data = $this->validated($request->json());
-        Response::created(Reading::create($data));
+        $reading = Reading::create($data);
+        Audit::log((int) $request->user['sub'], 'reading.create', 'readings', $reading['id'], ['meter' => $reading['meterNumber'], 'current' => $reading['current']]);
+        Response::created($reading);
     }
 
     /** PUT /api/readings/{id} */
     public function update(Request $request): void
     {
-        Reading::findOrFail($request->id());
+        $old = Reading::findOrFail($request->id());
         $data = $this->validated($request->json());
-        Response::json(Reading::update($request->id(), $data));
+        $reading = Reading::update($request->id(), $data);
+        Audit::log((int) $request->user['sub'], 'reading.update', 'readings', $reading['id'], ['current' => ['from' => $old['current'], 'to' => $reading['current']]]);
+        Response::json($reading);
     }
 
     /** PATCH /api/readings/{id}/status  { status, comment } */
@@ -39,16 +52,45 @@ class ReadingsController
                 'Укажите причину отклонения')
             ->validate();
 
-        Response::json(Reading::update($request->id(), [
+        $reading = Reading::update($request->id(), [
             'status'  => $data['status'],
             'comment' => trim((string) ($data['comment'] ?? '')),
-        ]));
+        ]);
+        // reading.approve / reading.reject / reading.pending — в журнал с причиной отклонения
+        $action = ['approved' => 'reading.approve', 'rejected' => 'reading.reject'][$data['status']] ?? 'reading.pending';
+        Audit::log((int) $request->user['sub'], $action, 'readings', $reading['id'], array_filter(['comment' => $reading['comment']]));
+        Response::json($reading);
     }
 
     public function destroy(Request $request): void
     {
+        $reading = Reading::findOrFail($request->id());
         Reading::delete($request->id());
+        Upload::delete($reading['photo']);   // вместе с показанием удаляем и его фото
+        Audit::log((int) $request->user['sub'], 'reading.delete', 'readings', $reading['id'], ['meter' => $reading['meterNumber'], 'date' => $reading['date']]);
         Response::noContent();
+    }
+
+    /**
+     * POST /api/readings/{id}/photo — загрузка фото счётчика (multipart/form-data, поле photo).
+     * Старое фото, если было, удаляется с диска.
+     */
+    public function uploadPhoto(Request $request): void
+    {
+        $reading = Reading::findOrFail($request->id());
+        $path = Upload::saveImage('photo', 'readings', 'r' . $reading['id']);
+        Upload::delete($reading['photo']);
+        Audit::log((int) $request->user['sub'], 'reading.photo', 'readings', $reading['id'], ['file' => basename($path)]);
+        Response::json(Reading::setPhoto($reading['id'], $path));
+    }
+
+    /** DELETE /api/readings/{id}/photo — удалить фото показания. */
+    public function deletePhoto(Request $request): void
+    {
+        $reading = Reading::findOrFail($request->id());
+        Upload::delete($reading['photo']);
+        Audit::log((int) $request->user['sub'], 'reading.photo_delete', 'readings', $reading['id']);
+        Response::json(Reading::setPhoto($reading['id'], null));
     }
 
     /** Общие правила для создания и изменения; тариф по умолчанию — действующий для ресурса. */

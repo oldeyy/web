@@ -16,6 +16,39 @@ class Meter extends Model
     public const RESOURCES = ['electricity', 'water', 'gas'];
     public const STATUSES = ['active', 'verification', 'disabled'];
 
+    /** Сортировка постраничного списка (ПР №10). */
+    protected const SORTABLE = [
+        'number'        => 't.number',
+        'resource'      => 't.resource',
+        'userName'      => 'u.name',
+        'installedAt'   => 't.installed_at',
+        'verifiedUntil' => 't.verified_until',
+        'status'        => 't.status',
+    ];
+    /** Поиск ?q= : по номеру счётчика, ФИО и адресу абонента. */
+    protected const SEARCHABLE = ['t.number', 'u.name', 'u.address'];
+    protected const DEFAULT_SORT = 'number';
+
+    /** Условия фильтрации: ?resource=&status=&userId= */
+    public static function filters(array $q): array
+    {
+        $where = [];
+        $params = [];
+        if (in_array($q['resource'] ?? '', self::RESOURCES, true)) {
+            $where[] = 't.resource = :resource';
+            $params['resource'] = $q['resource'];
+        }
+        if (in_array($q['status'] ?? '', self::STATUSES, true)) {
+            $where[] = 't.status = :status';
+            $params['status'] = $q['status'];
+        }
+        if (!empty($q['userId'])) {
+            $where[] = 't.user_id = :userId';
+            $params['userId'] = (int) $q['userId'];
+        }
+        return [$where, $params];
+    }
+
     /** К счётчику присоединяются ФИО и адрес абонента. */
     protected static function selectSql(): string
     {

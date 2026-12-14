@@ -14,18 +14,24 @@ class TariffsController
 
     public function store(Request $request): void
     {
-        Response::created(Tariff::create($this->validated($request->json())));
+        $tariff = Tariff::create($this->validated($request->json()));
+        Audit::log((int) $request->user['sub'], 'tariff.create', 'tariffs', $tariff['id'], ['name' => $tariff['name'], 'price' => $tariff['price']]);
+        Response::created($tariff);
     }
 
     public function update(Request $request): void
     {
-        Tariff::findOrFail($request->id());
-        Response::json(Tariff::update($request->id(), $this->validated($request->json())));
+        $old = Tariff::findOrFail($request->id());
+        $tariff = Tariff::update($request->id(), $this->validated($request->json()));
+        Audit::log((int) $request->user['sub'], 'tariff.update', 'tariffs', $tariff['id'], ['name' => $tariff['name'], 'from' => $old['price'], 'to' => $tariff['price']]);
+        Response::json($tariff);
     }
 
     public function destroy(Request $request): void
     {
+        $tariff = Tariff::findOrFail($request->id());
         Tariff::delete($request->id());
+        Audit::log((int) $request->user['sub'], 'tariff.delete', 'tariffs', $tariff['id'], ['name' => $tariff['name']]);
         Response::noContent();
     }
 
