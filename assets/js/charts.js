@@ -8,31 +8,19 @@
     'use strict';
     
     /**
-     * Данные для графика
+     * Данные для графика. Раньше здесь были «зашитые» числа из макета —
+     * теперь их подставляет dashboard.js из ответа API (GET /api/cabinet/summary)
+     * через ConsumptionChart.setData(). До загрузки данных график пустой.
      */
     const chartData = {
-        electricity: {
-            label: 'Расход электроэнергии',
-            data: [280, 260, 290, 310, 250, 240, 230, 220, 240, 270, 290, 310],
-            color: '#fbbf24',
-            unit: 'кВт/ч'
-        },
-        water: {
-            label: 'Расход воды',
-            data: [3.5, 3.2, 3.8, 4.0, 3.0, 2.8, 2.5, 2.3, 2.7, 3.0, 3.3, 3.6],
-            color: '#0ea5e9',
-            unit: 'м³'
-        },
-        gas: {
-            label: 'Расход газа',
-            data: [25, 22, 28, 30, 20, 18, 15, 14, 16, 22, 26, 30],
-            color: '#f97316',
-            unit: 'м³'
-        }
+        electricity: { label: 'Расход электроэнергии', data: [], color: '#fbbf24', unit: 'кВт·ч' },
+        water: { label: 'Расход воды', data: [], color: '#0ea5e9', unit: 'м³' },
+        gas: { label: 'Расход газа', data: [], color: '#f97316', unit: 'м³' }
     };
-    
-    const months = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
-    
+
+    // Подписи оси X (месяцы) тоже приходят с сервера: последние 12 месяцев
+    let months = [];
+
     let currentResource = 'electricity';
     let chartCanvas = null;
     let chartContext = null;
@@ -81,6 +69,17 @@
         
         const data = chartData[resourceType];
         const values = data.data;
+
+        // Данных ещё нет (идёт загрузка или у абонента нет такого счётчика)
+        if (!values.length) {
+            chartContext.clearRect(0, 0, chartCanvas.width, chartCanvas.height);
+            chartContext.fillStyle = '#6b7280';
+            chartContext.font = '14px Inter, sans-serif';
+            chartContext.textAlign = 'center';
+            chartContext.textBaseline = 'middle';
+            chartContext.fillText('Нет данных', chartCanvas.width / 2, chartCanvas.height / 2);
+            return;
+        }
         const color = data.color;
         
         const width = chartCanvas.width;
@@ -94,7 +93,8 @@
         chartContext.clearRect(0, 0, width, height);
         
         // Находим максимальное значение для масштабирования
-        const maxValue = Math.max(...values) * 1.1;
+        // (если весь год расход нулевой — берём 1, чтобы не делить на ноль)
+        const maxValue = (Math.max(...values) || 1) * 1.1;
         
         // Рисуем сетку и оси
         drawGrid(padding, chartWidth, chartHeight, maxValue);
@@ -139,8 +139,8 @@
             chartContext.lineTo(padding.left + chartWidth, y);
             chartContext.stroke();
             
-            // Подпись значения
-            const value = Math.round(i * stepValue);
+            // Подпись значения (для маленьких чисел — с одним знаком после запятой)
+            const value = maxValue < 10 ? (i * stepValue).toFixed(1) : Math.round(i * stepValue);
             chartContext.fillText(value.toString(), padding.left - 10, y);
         }
         
@@ -264,16 +264,9 @@
                 this.classList.add('active');
                 this.setAttribute('aria-selected', 'true');
                 
-                // Определяем тип ресурса
-                const tabText = this.textContent.trim().toLowerCase();
-                if (tabText.includes('электр')) {
-                    currentResource = 'electricity';
-                } else if (tabText.includes('вод')) {
-                    currentResource = 'water';
-                } else if (tabText.includes('газ')) {
-                    currentResource = 'gas';
-                }
-                
+                // Тип ресурса берём из атрибута data-tab="electricity|water|gas"
+                currentResource = this.dataset.tab;
+
                 // Обновляем заголовок графика
                 const chartTitle = document.querySelector('.chart-title');
                 if (chartTitle) {
@@ -301,6 +294,31 @@
         };
     }
     
+    /**
+     * Публичный интерфейс графика (используется dashboard.js):
+     *   ConsumptionChart.setData(labels, series)
+     *   labels — подписи месяцев, series — { electricity: [...], water: [...], gas: [...] }.
+     * Вкладки ресурсов, которых нет в series (у абонента нет такого счётчика), скрываются.
+     */
+    window.ConsumptionChart = {
+        setData: function(labels, series) {
+            months = labels;
+            Object.keys(chartData).forEach(function(key) {
+                chartData[key].data = series[key] || [];
+                const tab = document.querySelector('.tab-btn[data-tab="' + key + '"]');
+                if (tab) tab.hidden = !series[key];
+            });
+            // Если активной вкладки больше нет — переключаемся на первую доступную
+            if (!series[currentResource]) {
+                const first = Object.keys(series)[0];
+                const tab = first && document.querySelector('.tab-btn[data-tab="' + first + '"]');
+                if (tab) tab.click();
+                return;
+            }
+            drawChart(currentResource);
+        }
+    };
+
     // Запускаем инициализацию при загрузке DOM
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initChart);

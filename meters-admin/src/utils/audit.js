@@ -5,6 +5,9 @@
 export const AUDIT_ACTIONS = {
   'auth.login': 'Вход в админ-панель',
   'auth.logout': 'Выход из админ-панели',
+  'cabinet.login': 'Вход абонента в личный кабинет',
+  'cabinet.logout': 'Выход абонента из личного кабинета',
+  'reading.submit': 'Показание передано абонентом',
   'reading.create': 'Добавлено показание',
   'reading.update': 'Изменено показание',
   'reading.approve': 'Показание принято',
@@ -32,6 +35,7 @@ export const AUDIT_ACTIONS = {
 /** Группы для фильтра журнала: ?action=reading покажет все действия с показаниями. */
 export const AUDIT_GROUPS = {
   auth: 'Вход и выход',
+  cabinet: 'Личный кабинет абонентов',
   reading: 'Показания',
   meter: 'Счётчики',
   user: 'Пользователи',
@@ -43,7 +47,7 @@ export const AUDIT_GROUPS = {
 /** Цвет бейджа действия: удаление и блокировка — красные, вход — серый, остальное — синее. */
 export function auditTone(action) {
   if (/delete|block|reject/.test(action) && !action.includes('unblock')) return 'error'
-  if (action.startsWith('auth.')) return 'muted'
+  if (action.startsWith('auth.') || action.startsWith('cabinet.')) return 'muted'
   if (/approve|create|unblock/.test(action)) return 'success'
   return 'warning'
 }

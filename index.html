@@ -30,7 +30,7 @@
     <meta property="og:site_name" content="Архив показаний счетчиков" />
 
     <!-- Требование 18: Favicon SVG -->
-    <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="alternate icon" href="favicon.ico" />
 
     <!-- Предзагрузка шрифтов (Требование 28: Производительность) -->
@@ -51,6 +51,7 @@
 
     <link rel="stylesheet" href="assets/css/normalize.css" />
     <link rel="stylesheet" href="assets/css/style.css" />
+    <link rel="stylesheet" href="assets/css/cabinet.css" />
     <link rel="stylesheet" href="assets/css/print.css" media="print" />
 
     <title>Обзор потребления | Архив показаний счетчиков</title>
@@ -97,7 +98,7 @@
       }
     </script>
   </head>
-  <body>
+  <body data-auth="required">
     <div class="layout">
       <!-- ===== HEADER ===== -->
       <header class="header">
@@ -182,87 +183,22 @@
       <!-- ===== ОСНОВНОЙ КОНТЕНТ ===== -->
       <main class="main">
         <div class="container">
-          <!-- Заголовок -->
+          <!-- Заголовок: имя абонента и лицевой счёт подставляет dashboard.js -->
           <h1 class="page-title">Обзор потребления</h1>
+          <p class="archive-summary" id="greeting"></p>
 
-          <!-- ===== КАРТОЧКИ РЕСУРСОВ ===== -->
-          <section class="resources-grid" aria-labelledby="resources-heading">
+          <!-- Напоминания: задолженность, счётчики без показаний, истёкшая поверка -->
+          <div class="alerts" id="dashAlerts" aria-live="polite"></div>
+
+          <!-- ===== КАРТОЧКИ РЕСУРСОВ (данные: GET /api/cabinet/summary) ===== -->
+          <section class="resources-grid" id="resourceCards" aria-labelledby="resources-heading">
             <h2 id="resources-heading" class="visually-hidden">
               Расход по ресурсам
             </h2>
-
-            <!-- Карточка: Электроэнергия -->
-            <article class="resource-card resource-card--electricity">
-              <div class="resource-card__header">
-                <div class="resource-card__icon">
-                  <img
-                    src="assets/img/flash.png"
-                    alt=""
-                    aria-hidden="true"
-                    width="32"
-                    height="32"
-                  />
-                </div>
-                <h3 class="resource-card__title">Электроэнергия</h3>
-              </div>
+            <article class="resource-card">
               <div class="resource-card__body">
-                <p class="resource-card__label">Расход за прошлый месяц</p>
-                <p class="resource-card__value">
-                  250 <span class="unit">кВт/ч</span>
-                </p>
-                <p class="resource-card__total">
-                  Сумма за месяц: <strong>1 250 ₽</strong>
-                </p>
-              </div>
-            </article>
-
-            <!-- Карточка: Вода -->
-            <article class="resource-card resource-card--water">
-              <div class="resource-card__header">
-                <div class="resource-card__icon">
-                  <img
-                    src="assets/img/blood-drop.png"
-                    alt=""
-                    aria-hidden="true"
-                    width="32"
-                    height="32"
-                  />
-                </div>
-                <h3 class="resource-card__title">Вода</h3>
-              </div>
-              <div class="resource-card__body">
-                <p class="resource-card__label">Расход за прошлый месяц</p>
-                <p class="resource-card__value">
-                  3,25 <span class="unit">м³</span>
-                </p>
-                <p class="resource-card__total">
-                  Сумма за месяц: <strong>500 ₽</strong>
-                </p>
-              </div>
-            </article>
-
-            <!-- Карточка: Газ -->
-            <article class="resource-card resource-card--gas">
-              <div class="resource-card__header">
-                <div class="resource-card__icon">
-                  <img
-                    src="assets/img/flame.png"
-                    alt=""
-                    aria-hidden="true"
-                    width="32"
-                    height="32"
-                  />
-                </div>
-                <h3 class="resource-card__title">Газ</h3>
-              </div>
-              <div class="resource-card__body">
-                <p class="resource-card__label">Расход за прошлый месяц</p>
-                <p class="resource-card__value">
-                  2,5 <span class="unit">м³</span>
-                </p>
-                <p class="resource-card__total">
-                  Сумма за месяц: <strong>3 200 ₽</strong>
-                </p>
+                <p class="resource-card__label">Загрузка…</p>
+                <p class="resource-card__value"><span class="skeleton"></span></p>
               </div>
             </article>
           </section>
@@ -274,58 +210,24 @@
           >
             <div class="analytics-header">
               <h2 id="analytics-heading" class="section-title">
-                Аналитика потребления
+                Аналитика потребления за 12 месяцев
               </h2>
 
-              <!-- Табы (Требование 13: дублирование JS-ссылок) -->
+              <!-- Табы: вкладки ресурсов, которых у абонента нет, скрываются -->
               <div class="tabs" role="tablist">
-                <button
-                  class="tab-btn active"
-                  role="tab"
-                  aria-selected="true"
-                  data-tab="electricity"
-                >
+                <button class="tab-btn active" role="tab" aria-selected="true" data-tab="electricity">
                   Электричество
                 </button>
-                <button
-                  class="tab-btn"
-                  role="tab"
-                  aria-selected="false"
-                  data-tab="water"
-                >
+                <button class="tab-btn" role="tab" aria-selected="false" data-tab="water">
                   Вода
                 </button>
-                <button
-                  class="tab-btn"
-                  role="tab"
-                  aria-selected="false"
-                  data-tab="gas"
-                >
+                <button class="tab-btn" role="tab" aria-selected="false" data-tab="gas">
                   Газ
                 </button>
               </div>
-
-              <!-- Текстовые дубли ссылок (Требование 13) -->
-              <noscript>
-                <div class="no-js-tabs">
-                  <a
-                    href="/analytics/electricity.html"
-                    title="Аналитика по электричеству"
-                    >Электричество</a
-                  >
-                  |
-                  <a href="/analytics/water.html" title="Аналитика по воде"
-                    >Вода</a
-                  >
-                  |
-                  <a href="/analytics/gas.html" title="Аналитика по газу"
-                    >Газ</a
-                  >
-                </div>
-              </noscript>
             </div>
 
-            <!-- График (Требование 3) -->
+            <!-- График (Требование 3): рисует charts.js на canvas -->
             <div class="chart-container">
               <div class="chart-header">
                 <h3 class="chart-title">Расход электроэнергии</h3>
@@ -336,14 +238,8 @@
                   width="800"
                   height="300"
                   role="img"
-                  aria-label="График расхода электроэнергии по месяцам"
+                  aria-label="График расхода по месяцам"
                 ></canvas>
-              </div>
-              <!-- Запасной текст для скринридеров -->
-              <div class="visually-hidden">
-                Значения по месяцам: Январь 280, Февраль 260, Март 290, Апрель
-                310, Май 250, Июнь 240, Июль 230, Август 220, Сентябрь 240,
-                Октябрь 270, Ноябрь 290, Декабрь 310 кВт/ч.
               </div>
             </div>
           </section>
@@ -354,11 +250,7 @@
               <h2 id="table-heading" class="section-title">
                 Последние показания
               </h2>
-              <a
-                href="/archive.html"
-                class="view-all-link"
-                title="Перейти к полному архиву"
-              >
+              <a href="/archive.html" class="view-all-link" title="Перейти к полному архиву">
                 Смотреть весь архив →
               </a>
             </div>
@@ -366,7 +258,7 @@
             <div class="table-responsive">
               <table class="data-table">
                 <caption class="visually-hidden">
-                  Таблица последних показаний счетчиков
+                  Пять последних переданных показаний
                 </caption>
                 <thead>
                   <tr>
@@ -377,111 +269,14 @@
                     <th scope="col">Израсходовано</th>
                     <th scope="col">Тариф</th>
                     <th scope="col">Сумма</th>
+                    <th scope="col">Статус</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <!-- Строка 1 -->
-                  <tr>
-                    <td>
-                      <span class="resource-badge resource-badge--water"
-                        >Вода</span
-                      >
-                    </td>
-                    <td>11.03.2026</td>
-                    <td>325 м³</td>
-                    <td>350 м³</td>
-                    <td>25 м³</td>
-                    <td>150 ₽/м³</td>
-                    <td><strong>3 750 ₽</strong></td>
-                  </tr>
-                  <!-- Строка 2 -->
-                  <tr>
-                    <td>
-                      <span class="resource-badge resource-badge--water"
-                        >Вода</span
-                      >
-                    </td>
-                    <td>11.02.2026</td>
-                    <td>300 м³</td>
-                    <td>325 м³</td>
-                    <td>25 м³</td>
-                    <td>150 ₽/м³</td>
-                    <td><strong>3 750 ₽</strong></td>
-                  </tr>
-                  <!-- Строка 3 -->
-                  <tr>
-                    <td>
-                      <span class="resource-badge resource-badge--electricity"
-                        >Электричество</span
-                      >
-                    </td>
-                    <td>11.03.2026</td>
-                    <td>1 200 кВт</td>
-                    <td>1 450 кВт</td>
-                    <td>250 кВт</td>
-                    <td>5 ₽/кВт</td>
-                    <td><strong>1 250 ₽</strong></td>
-                  </tr>
-                  <!-- Строка 4 -->
-                  <tr>
-                    <td>
-                      <span class="resource-badge resource-badge--gas"
-                        >Газ</span
-                      >
-                    </td>
-                    <td>11.03.2026</td>
-                    <td>125 м³</td>
-                    <td>130 м³</td>
-                    <td>5 м³</td>
-                    <td>640 ₽/м³</td>
-                    <td><strong>3 200 ₽</strong></td>
-                  </tr>
+                <tbody id="lastReadings">
+                  <tr><td colspan="8" class="state-cell">Загрузка…</td></tr>
                 </tbody>
               </table>
             </div>
-
-            <!-- Пагинация (Требование 11) -->
-            <nav class="pagination" aria-label="Пагинация таблицы">
-              <ul class="pagination__list">
-                <li>
-                  <a
-                    href="#"
-                    class="pagination__link pagination__link--prev"
-                    aria-label="Предыдущая страница"
-                    title="Предыдущая страница"
-                    >←</a
-                  >
-                </li>
-                <li>
-                  <a
-                    href="#"
-                    class="pagination__link active"
-                    aria-current="page"
-                    title="Страница 1"
-                    >1</a
-                  >
-                </li>
-                <li>
-                  <a href="#" class="pagination__link" title="Страница 2">2</a>
-                </li>
-                <li>
-                  <a href="#" class="pagination__link" title="Страница 3">3</a>
-                </li>
-                <li><span class="pagination__dots">...</span></li>
-                <li>
-                  <a href="#" class="pagination__link" title="Страница 8">8</a>
-                </li>
-                <li>
-                  <a
-                    href="#"
-                    class="pagination__link pagination__link--next"
-                    aria-label="Следующая страница"
-                    title="Следующая страница"
-                    >→</a
-                  >
-                </li>
-              </ul>
-            </nav>
           </section>
 
           <!-- ===== БЛОК ВНЕСЕНИЯ ПОКАЗАНИЙ ===== -->
@@ -491,22 +286,23 @@
                 <h3 id="cta-heading" class="cta-card__title">
                   Пора передать показания
                 </h3>
-                <p class="cta-card__text">
-                  Рекомендуемый срок подачи данных — до 25-го числа текущего
-                  месяца.
+                <p class="cta-card__text" id="ctaText">
+                  Рекомендуемый срок подачи данных — с 15 по 25 число текущего месяца.
                 </p>
               </div>
               <div class="cta-card__action">
-                <a
-                  href="/input.html"
-                  class="btn btn--primary"
-                  title="Перейти к форме ввода показаний"
-                >
+                <a href="/input.html" class="btn btn--primary" id="ctaLink" title="Перейти к форме ввода показаний">
                   Внести показания
                 </a>
               </div>
             </div>
           </aside>
+
+          <!-- ===== СООБЩЕНИЯ УПРАВЛЯЮЩЕЙ КОМПАНИИ ===== -->
+          <section class="notifications" aria-labelledby="notifications-heading" id="notificationsSection" hidden>
+            <h2 id="notifications-heading" class="section-title">Сообщения управляющей компании</h2>
+            <ul class="notifications__list" id="notificationsList"></ul>
+          </section>
         </div>
       </main>
 
@@ -551,8 +347,11 @@
     </div>
 
     <!-- Скрипты -->
+    <script src="assets/js/utils/helpers.js"></script>
+    <script src="assets/js/utils/api.js"></script>
+    <script src="assets/js/cabinet.js"></script>
     <script src="assets/js/charts.js" defer></script>
     <script src="assets/js/main.js" defer></script>
-    <script src="assets/js/validation.js" defer></script>
+    <script src="assets/js/dashboard.js" defer></script>
   </body>
 </html>

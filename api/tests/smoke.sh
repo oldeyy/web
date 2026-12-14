@@ -131,6 +131,48 @@ req DELETE /users/$SID '' "$ADMIN";                                   check "DEL
 req GET '/users?page=1&perPage=5&role=abonent&sort=name&order=asc' '' "$ADMIN"
 check 'Постраничный список пользователей' 5 "$(echo "$BODY" | jq '.data | length')"
 
+echo "== Личный кабинет абонента (/api/cabinet)"
+req POST /cabinet/login '{"phone":"+7 900 000-00-01","password":"admin12345"}'; check 'Сотрудник не входит в кабинет абонента' 403 $CODE
+req POST /cabinet/login '{"phone":"+7 912 345-67-89","password":"wrong"}';   check 'Кабинет: неверный пароль' 401 $CODE
+req POST /cabinet/login '{"phone":"8 912 345 67 89","password":"abonent123"}'; check 'Вход абонента в кабинет' 200 $CODE
+ABON=$(echo "$BODY" | jq -r .accessToken)
+req GET /readings '' "$ABON";                                          check 'Токен абонента не открывает API админки' 403 $CODE
+req GET /cabinet/meters '' "$ADMIN";                                   check 'Токен сотрудника не открывает кабинет' 403 $CODE
+req GET /cabinet/me '' "$ABON";                                        check 'GET /cabinet/me' 200 $CODE
+req GET /cabinet/meters '' "$ABON";                                    check 'GET /cabinet/meters' 200 $CODE
+check 'Видны только свои счётчики (3 шт.)' 3 "$(echo "$BODY" | jq length)"
+check 'Электросчётчик с истёкшей поверкой заблокирован' false "$(echo "$BODY" | jq '.[] | select(.id==2) | .canSubmit')"
+req GET /cabinet/summary '' "$ABON";                                   check 'GET /cabinet/summary' 200 $CODE
+check 'Сводка: задолженность по квитанциям 9750' true "$(echo "$BODY" | jq '.debt == 9750')"
+req GET '/cabinet/readings?page=1&perPage=5&resource=water' '' "$ABON"; check 'GET /cabinet/readings (фильтр, страницы)' 200 $CODE
+check 'В истории только вода' '["water"]' "$(echo "$BODY" | jq -c '[.data[].resource] | unique')"
+TODAY=$(date +%F)
+req POST /cabinet/readings '{"meterId":1,"current":100,"date":"'$TODAY'"}' "$ABON"; check 'Показание меньше предыдущего' 422 $CODE
+req POST /cabinet/readings '{"meterId":1,"current":300,"date":"2099-01-01"}' "$ABON"; check 'Дата в будущем' 422 $CODE
+req POST /cabinet/readings '{"meterId":2,"current":9000,"date":"'$TODAY'"}' "$ABON"; check 'Счётчик с истёкшей поверкой' 422 $CODE
+req POST /cabinet/readings '{"meterId":5,"current":9000,"date":"'$TODAY'"}' "$ABON"; check 'Чужой счётчик' 404 $CODE
+req POST /cabinet/readings '{"meterId":1,"current":220.5,"date":"'$TODAY'"}' "$ABON"; check 'POST /cabinet/readings (вода)' 201 $CODE
+CRID=$(echo "$BODY" | jq .id)
+check 'Сервер подставил предыдущее (217) и тариф (150)' true "$(echo "$BODY" | jq '.prev == 217 and .tariff == 150 and .status == "pending"')"
+req POST /cabinet/readings '{"meterId":1,"current":221,"date":"'$TODAY'"}' "$ABON"; check 'Повторная передача заменяет показание на проверке' 200 $CODE
+check 'Та же запись обновлена' "$CRID true" "$(echo "$BODY" | jq -r '"\(.id) \(.replaced)"')"
+IMG=$(mktemp --suffix=.jpg)
+php -r 'imagejpeg(imagecreatetruecolor(40, 30), $argv[1]);' "$IMG" 2>/dev/null || cp "$(dirname "$0")/../../uploads/readings/sample-1.jpg" "$IMG"
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/cabinet/readings/$CRID/photo" -H "Authorization: Bearer $ABON" -F "photo=@$IMG")
+check 'Фото к своему показанию на проверке' 200 $CODE
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/cabinet/readings/2/photo" -H "Authorization: Bearer $ABON" -F "photo=@$IMG")
+check 'Фото к принятому показанию — нельзя' 409 $CODE
+rm -f "$IMG"
+req GET /cabinet/receipts '' "$ABON";                                  check 'GET /cabinet/receipts' 200 $CODE
+RCID=$(echo "$BODY" | jq '.[0].id')
+req GET /cabinet/receipts/$RCID '' "$ABON";                            check "GET /cabinet/receipts/$RCID" 200 $CODE
+check 'Сумма строк квитанции = итог' true "$(echo "$BODY" | jq '([.lines[].amount] | add) == .amount')"
+req GET /cabinet/receipts/999 '' "$ABON";                              check 'Несуществующая/чужая квитанция' 404 $CODE
+req GET '/audit-log?page=1&action=reading.submit' '' "$ADMIN";        check 'Передача показания записана в журнал' "$CRID" "$(echo "$BODY" | jq '.data[0].entityId')"
+req DELETE /readings/$CRID '' "$ADMIN";                                check 'Оператор удаляет тестовое показание' 204 $CODE
+req POST /cabinet/logout '' "$ABON";                                   check 'POST /cabinet/logout' 204 $CODE
+req GET /cabinet/me '' "$ABON";                                        check 'Отозванный токен абонента' 401 $CODE
+
 echo "== Прочие ошибки"
 req GET /unknown '' "$ADMIN";                                          check 'Неизвестный маршрут' 404 $CODE
 req PATCH /readings '' "$ADMIN";                                       check 'Неподдерживаемый метод' 405 $CODE

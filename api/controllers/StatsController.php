@@ -152,8 +152,10 @@ class StatsController
         }
         $series = ['logins' => array_fill_keys($labels, 0), 'moderation' => array_fill_keys($labels, 0), 'changes' => array_fill_keys($labels, 0)];
 
-        $stmt = $this->db()->prepare("SELECT DATE(created_at) d, action, COUNT(*) c FROM audit_log
-                WHERE created_at >= CURDATE() - INTERVAL :days DAY GROUP BY d, action");
+        // Только действия сотрудников: вход абонентов в личный кабинет и их показания сюда не входят
+        $stmt = $this->db()->prepare("SELECT DATE(a.created_at) d, a.action, COUNT(*) c FROM audit_log a
+                JOIN users u ON u.id = a.user_id AND u.role <> 'abonent'
+                WHERE a.created_at >= CURDATE() - INTERVAL :days DAY GROUP BY d, a.action");
         $stmt->execute(['days' => $days - 1]);
         foreach ($stmt as $row) {
             if (!isset($series['logins'][$row['d']])) {

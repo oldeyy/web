@@ -7,8 +7,9 @@
     <meta property="og:title" content="Вход в систему | Архив показаний">
     <meta property="og:description" content="Авторизация для доступа к показаниям счетчиков">
     <meta property="og:type" content="website">
-    <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/cabinet.css">
     <title>Вход в систему | Архив показаний счетчиков</title>
     <style>
         /* Стили для страницы входа */
@@ -98,6 +99,21 @@
         .login-links a:hover {
             text-decoration: underline;
         }
+        .login-subtitle {
+            text-align: center;
+            color: var(--gray-600);
+            margin: -1rem 0 1.5rem;
+        }
+        .login-help {
+            margin-top: 1.5rem;
+            font-size: 0.9rem;
+            color: var(--gray-600);
+            text-align: center;
+            line-height: 1.5;
+        }
+        .login-help a {
+            color: var(--primary);
+        }
         .login-footer {
             text-align: center;
             padding: 1.5rem;
@@ -109,63 +125,50 @@
 <body class="login-page">
     <main class="login-main">
         <div class="login-card">
-            <h1 class="login-title">Вход в систему</h1>
-            
-            <form class="login-form" action="#" method="post">
+            <h1 class="login-title">Вход в личный кабинет</h1>
+            <p class="login-subtitle">Все счётчики — передача показаний и квитанции</p>
+
+            <!-- Сообщения: сессия истекла / вы вышли / ошибка входа (заполняет login.js) -->
+            <div id="loginAlert" class="alert" role="alert" hidden></div>
+
+            <!-- novalidate: проверку полей делает login.js, чтобы показать понятные сообщения -->
+            <form class="login-form" id="loginForm" novalidate>
                 <div class="form-group">
                     <label for="phone">Номер телефона</label>
-                    <input type="tel" id="phone" name="phone" class="form-control" 
-                           placeholder="+7 (___) ___-__-__" required>
+                    <input type="tel" id="phone" name="phone" class="form-control"
+                           placeholder="+7 (___) ___-__-__" autocomplete="username" required>
+                    <div class="error-feedback" id="phoneError">Введите номер полностью</div>
                 </div>
-                
+
                 <div class="form-group">
                     <label for="password">Пароль</label>
-                    <input type="password" id="password" name="password" class="form-control" 
-                           placeholder="••••••••" required>
+                    <input type="password" id="password" name="password" class="form-control"
+                           placeholder="••••••••" autocomplete="current-password" required>
+                    <div class="error-feedback" id="passwordError">Введите пароль</div>
                 </div>
-                
+
                 <div class="form-group checkbox-group">
                     <input type="checkbox" id="remember" name="remember">
-                    <label for="remember">Запомнить пароль</label>
+                    <label for="remember">Запомнить меня</label>
                 </div>
-                
-                <button type="submit" class="btn btn--primary btn-login">Войти</button>
+
+                <button type="submit" class="btn btn--primary btn-login" id="loginBtn">Войти</button>
             </form>
-            
-            <div class="login-links">
-                <a href="#" title="Восстановление пароля">Забыли пароль?</a>
-                <a href="#" title="Создать аккаунт">Регистрация</a>
-            </div>
+
+            <p class="login-help">
+                Логин и пароль выдаёт управляющая компания при заключении договора.
+                Забыли пароль — обратитесь в УК, оператор выдаст новый.<br>
+                Сотрудникам УК — <a href="/admin/" title="Админ-панель">вход в админ-панель</a>.
+            </p>
         </div>
     </main>
-    
+
     <footer class="login-footer">
         <p>&copy; 2026 Архив показаний счетчиков</p>
     </footer>
-    
-    <script>
-        // Простая маска для телефона (опционально)
-        const phoneInput = document.getElementById('phone');
-        if (phoneInput) {
-            phoneInput.addEventListener('input', function(e) {
-                let value = e.target.value.replace(/\D/g, '');
-                if (value.length > 11) value = value.slice(0, 11);
-                let formatted = '+7 ';
-                if (value.length > 1) {
-                    formatted += '(' + value.slice(1, 4);
-                }
-                if (value.length >= 4) {
-                    formatted += ') ' + value.slice(4, 7);
-                }
-                if (value.length >= 7) {
-                    formatted += '-' + value.slice(7, 9);
-                }
-                if (value.length >= 9) {
-                    formatted += '-' + value.slice(9, 11);
-                }
-                e.target.value = formatted;
-            });
-        }
-    </script>
+
+    <script src="assets/js/utils/helpers.js"></script>
+    <script src="assets/js/utils/api.js"></script>
+    <script src="assets/js/login.js"></script>
 </body>
 </html>

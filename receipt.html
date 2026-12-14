@@ -3,50 +3,34 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Квитанция за Март 2026</title>
+    <meta name="description" content="Квитанция на оплату жилищно-коммунальных услуг">
+    <title>Квитанция | Архив показаний счетчиков</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/cabinet.css">
     <link rel="stylesheet" href="assets/css/print.css" media="print">
+    <style>
+        /* В квитанции адреса ссылок при печати не нужны (print.css их дописывает) */
+        @media print { .receipt a[href]:after { content: none; } }
+        .receipt__status { margin-top: 0.5rem; }
+    </style>
 </head>
-<body class="receipt-page">
-    <div class="receipt">
-        <div class="receipt__header">
-            <h2>Оплата за Март 2026</h2>
-            <p>Получатель: ООО "Тмыв"</p>
-            <p>№ Счетчика: 568851</p>
-            <p>Ответственный за снятие: Иванов И.И.</p>
-            <p>г. Омск, ул. Ленина, д. 10, кв. 42</p>
-        </div>
-        
-        <table class="receipt__table">
-            <tr><th>Дата</th><th>Пред</th><th>Тек</th></tr>
-            <tr><td>26.03.2026</td><td>56842</td><td>56850</td></tr>
-        </table>
-        
-        <div class="receipt__details">
-            <h3>Квитанция об оплате за Март 2026</h3>
-            <table class="receipt__services">
-                <thead>
-                    <tr><th>Услуги</th><th>Объем потреб., м³</th><th>Тариф, руб/м³</th><th>Сумма, руб.</th></tr>
-                </thead>
-                <tbody>
-                    <tr><td>Водоснабжение</td><td>8</td><td>150</td><td>1200</td></tr>
-                    <tr><td colspan="3" style="text-align:right;"><strong>Всего к оплате</strong></td><td><strong>1200</strong></td></tr>
-                </tbody>
-            </table>
-            <p>ИНН 7730263950</p>
-        </div>
-        
-        <div class="receipt__footer">
-            <p>За водоснабжение<br>Всего к оплате: <strong>1200 р.</strong></p>
-            <p>П/О: 693014<br>БИК: 04452060<br>р/с: 40702810837924156700<br>к/с: 30101810500000000600</p>
-        </div>
-        
-        <div class="receipt__stub">
-            <table>
-                <tr><th>Дата</th><th>Пред</th><th>Тек</th></tr>
-                <tr><td>26.03.2026</td><td>56842</td><td>56850</td></tr>
-            </table>
-        </div>
+<!-- data-auth="required": квитанцию видит только вошедший абонент, и только свою (проверяет сервер) -->
+<body class="receipt-page" data-auth="required">
+    <!-- Кнопки (при печати скрываются) -->
+    <div class="receipt-actions no-print" style="max-width:800px;margin:0 auto 1.5rem;">
+        <a href="/archive.html" class="btn btn--secondary">← В архив</a>
+        <button type="button" class="btn btn--solid" id="printBtn" disabled>🖨️ Печать</button>
     </div>
+
+    <!-- Содержимое заполняет receipt.js из GET /api/cabinet/receipts/{id} -->
+    <div class="receipt" id="receipt">
+        <p class="state-cell">Загрузка квитанции…</p>
+    </div>
+
+    <script src="assets/js/utils/helpers.js"></script>
+    <script src="assets/js/utils/api.js"></script>
+    <script src="assets/js/cabinet.js"></script>
+    <script src="assets/js/receipt.js" defer></script>
 </body>
 </html>
