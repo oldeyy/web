@@ -26,15 +26,19 @@ class ReadingsController
     public function store(Request $request): void
     {
         $data = $this->validated($request->json());
-        Response::created(Reading::create($data));
+        $reading = Reading::create($data);
+        Audit::log((int) $request->user['sub'], 'reading.create', 'readings', $reading['id'], ['meter' => $reading['meterNumber'], 'current' => $reading['current']]);
+        Response::created($reading);
     }
 
     /** PUT /api/readings/{id} */
     public function update(Request $request): void
     {
-        Reading::findOrFail($request->id());
+        $old = Reading::findOrFail($request->id());
         $data = $this->validated($request->json());
-        Response::json(Reading::update($request->id(), $data));
+        $reading = Reading::update($request->id(), $data);
+        Audit::log((int) $request->user['sub'], 'reading.update', 'readings', $reading['id'], ['current' => ['from' => $old['current'], 'to' => $reading['current']]]);
+        Response::json($reading);
     }
 
     /** PATCH /api/readings/{id}/status  { status, comment } */
@@ -48,10 +52,14 @@ class ReadingsController
                 'Укажите причину отклонения')
             ->validate();
 
-        Response::json(Reading::update($request->id(), [
+        $reading = Reading::update($request->id(), [
             'status'  => $data['status'],
             'comment' => trim((string) ($data['comment'] ?? '')),
-        ]));
+        ]);
+        // reading.approve / reading.reject / reading.pending — в журнал с причиной отклонения
+        $action = ['approved' => 'reading.approve', 'rejected' => 'reading.reject'][$data['status']] ?? 'reading.pending';
+        Audit::log((int) $request->user['sub'], $action, 'readings', $reading['id'], array_filter(['comment' => $reading['comment']]));
+        Response::json($reading);
     }
 
     public function destroy(Request $request): void
@@ -59,6 +67,7 @@ class ReadingsController
         $reading = Reading::findOrFail($request->id());
         Reading::delete($request->id());
         Upload::delete($reading['photo']);   // вместе с показанием удаляем и его фото
+        Audit::log((int) $request->user['sub'], 'reading.delete', 'readings', $reading['id'], ['meter' => $reading['meterNumber'], 'date' => $reading['date']]);
         Response::noContent();
     }
 
@@ -71,6 +80,7 @@ class ReadingsController
         $reading = Reading::findOrFail($request->id());
         $path = Upload::saveImage('photo', 'readings', 'r' . $reading['id']);
         Upload::delete($reading['photo']);
+        Audit::log((int) $request->user['sub'], 'reading.photo', 'readings', $reading['id'], ['file' => basename($path)]);
         Response::json(Reading::setPhoto($reading['id'], $path));
     }
 
@@ -79,6 +89,7 @@ class ReadingsController
     {
         $reading = Reading::findOrFail($request->id());
         Upload::delete($reading['photo']);
+        Audit::log((int) $request->user['sub'], 'reading.photo_delete', 'readings', $reading['id']);
         Response::json(Reading::setPhoto($reading['id'], null));
     }
 

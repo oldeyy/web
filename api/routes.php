@@ -39,10 +39,14 @@ $router->delete('/meters/{id}', [MetersController::class, 'destroy'], $staff);
 
 // Пользователи
 $router->get('/users', [UsersController::class, 'index'], $staff);
+$router->post('/users', [UsersController::class, 'store'], $admin);                   // ПР №11: новый сотрудник
 $router->get('/users/{id}', [UsersController::class, 'show'], $staff);
 $router->put('/users/{id}', [UsersController::class, 'update'], $staff);
 $router->put('/users/{id}/role', [UsersController::class, 'setRole'], $admin);
 $router->delete('/users/{id}', [UsersController::class, 'destroy'], $admin);
+
+// Журнал действий сотрудников (ПР №11) — только администратор
+$router->get('/audit-log', [AuditController::class, 'index'], $admin);
 
 // Уведомления
 $router->get('/notifications', [NotificationsController::class, 'index'], $staff);

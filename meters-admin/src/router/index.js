@@ -10,6 +10,8 @@ import TariffsList from '@/views/TariffsList.vue'
 import ReceiptsList from '@/views/ReceiptsList.vue'
 import Login from '@/views/Login.vue'
 import NotFound from '@/views/NotFound.vue'
+import Forbidden from '@/views/Forbidden.vue'
+import AuditLog from '@/views/AuditLog.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -54,7 +56,7 @@ const router = createRouter({
       path: '/users',
       name: 'users',
       component: UsersList,
-      meta: { requiresAuth: true, title: 'Абоненты' },
+      meta: { requiresAuth: true, title: 'Пользователи', permission: 'users.view' },
     },
     {
       path: '/tariffs',
@@ -67,6 +69,19 @@ const router = createRouter({
       name: 'receipts',
       component: ReceiptsList,
       meta: { requiresAuth: true, title: 'Квитанции' },
+    },
+    {
+      // Журнал действий (ПР №11): meta.permission проверяется в beforeEach ниже
+      path: '/audit',
+      name: 'audit',
+      component: AuditLog,
+      meta: { requiresAuth: true, title: 'Журнал действий', permission: 'audit.view' },
+    },
+    {
+      path: '/forbidden',
+      name: 'forbidden',
+      component: Forbidden,
+      meta: { requiresAuth: true, title: 'Доступ запрещён' },
     },
     {
       path: '/login',
@@ -87,7 +102,8 @@ const router = createRouter({
  * Защита маршрутов. Решение принимается по хранилищу авторизации:
  * - при первом переходе сохранённый токен проверяется на сервере (GET /auth/me);
  * - на защищённую страницу без действующего токена — переход на вход с возвратом (?redirect=);
- * - авторизованного пользователя страница входа перенаправляет на дашборд.
+ * - авторизованного пользователя страница входа перенаправляет на дашборд;
+ * - страница с meta.permission открывается, только если роль пользователя это разрешает (ПР №11).
  */
 router.beforeEach(async (to) => {
   const authStore = useAuthStore()
@@ -102,6 +118,12 @@ router.beforeEach(async (to) => {
 
   if (to.name === 'login' && isAuthenticated) {
     return { name: 'dashboard' }
+  }
+
+  // Права по роли (ПР №11): страницу с meta.permission видит только тот, кому она разрешена.
+  // Оператор, открывший /audit по ссылке, попадёт на страницу «Доступ запрещён».
+  if (to.meta.permission && !authStore.can(to.meta.permission)) {
+    return { name: 'forbidden', query: { from: to.fullPath } }
   }
 })
 

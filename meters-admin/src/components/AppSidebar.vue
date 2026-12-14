@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
@@ -10,14 +11,21 @@ const authStore = useAuthStore()
 
 const publicUrl = import.meta.env.VITE_PUBLIC_URL || '/'
 
+// permission — право, без которого пункт меню скрыт (ПР №11, см. utils/permissions.js)
 const links = [
   { to: '/dashboard', label: 'Дашборд', icon: '▦' },
   { to: '/readings', label: 'Показания', icon: '✎' },
   { to: '/meters', label: 'Счётчики', icon: '⏲' },
-  { to: '/users', label: 'Абоненты', icon: '☺' },
+  { to: '/users', label: 'Пользователи', icon: '☺', permission: 'users.view' },
   { to: '/tariffs', label: 'Тарифы', icon: '₽' },
   { to: '/receipts', label: 'Квитанции', icon: '▤' },
+  { to: '/audit', label: 'Журнал действий', icon: '☰', permission: 'audit.view' },
 ]
+
+// Оператор не видит пункт «Журнал действий»: показываем только разрешённые его роли пункты
+const visibleLinks = computed(() =>
+  links.filter((l) => !l.permission || authStore.can(l.permission)),
+)
 
 async function logout() {
   await authStore.logout()
@@ -34,7 +42,7 @@ async function logout() {
       </RouterLink>
 
       <nav class="sidebar__nav" aria-label="Разделы админ-панели">
-        <RouterLink v-for="link in links" :key="link.to" :to="link.to" class="sidebar__link">
+        <RouterLink v-for="link in visibleLinks" :key="link.to" :to="link.to" class="sidebar__link">
           <span class="sidebar__icon" aria-hidden="true">{{ link.icon }}</span>
           {{ link.label }}
         </RouterLink>

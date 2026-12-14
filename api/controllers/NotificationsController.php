@@ -18,11 +18,13 @@ class NotificationsController
             User::findOrFail((int) $userId);
         }
 
-        Response::created(Notification::create([
+        $notification = Notification::create([
             'userId'   => $userId,
             'message'  => trim($data['message']),
             'senderId' => (int) $request->user['sub'],
             'sentAt'   => date('Y-m-d H:i:s'),
-        ]));
+        ]);
+        Audit::log((int) $request->user['sub'], 'notification.send', 'notifications', $notification['id'], ['userId' => $userId]);
+        Response::created($notification);
     }
 }

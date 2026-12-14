@@ -60,7 +60,7 @@ async function confirmDelete() {
         <h1>Тарифы</h1>
         <p>Стоимость единицы ресурса для расчёта сумм к оплате</p>
       </div>
-      <button v-if="authStore.isAdmin" class="btn btn--primary" @click="openForm()">
+      <button v-if="authStore.can('tariffs.manage')" class="btn btn--primary" @click="openForm()">
         + Добавить тариф
       </button>
       <span v-else class="badge badge--muted">Изменение тарифов доступно администратору</span>
@@ -97,7 +97,7 @@ async function confirmDelete() {
                 </span>
               </td>
               <td>
-                <div v-if="authStore.isAdmin" class="actions">
+                <div v-if="authStore.can('tariffs.manage')" class="actions">
                   <button class="btn btn--sm btn--ghost" title="Редактировать" @click="openForm(t)">
                     ✎
                   </button>

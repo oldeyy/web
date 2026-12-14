@@ -24,9 +24,11 @@ class ReceiptsController
     /** PUT /api/receipts/{id}  { status } */
     public function update(Request $request): void
     {
-        Receipt::findOrFail($request->id());
+        $old = Receipt::findOrFail($request->id());
         $data = $request->json();
         (new Validator($data))->required('status')->in('status', Receipt::STATUSES)->validate();
-        Response::json(Receipt::update($request->id(), ['status' => $data['status']]));
+        $receipt = Receipt::update($request->id(), ['status' => $data['status']]);
+        Audit::log((int) $request->user['sub'], 'receipt.update', 'receipts', $receipt['id'], ['from' => $old['status'], 'to' => $receipt['status']]);
+        Response::json($receipt);
     }
 }

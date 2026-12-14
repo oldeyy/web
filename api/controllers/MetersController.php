@@ -22,23 +22,28 @@ class MetersController
     public function store(Request $request): void
     {
         $data = $this->validated($request->json());
-        Response::created(Meter::create($data));
+        $meter = Meter::create($data);
+        Audit::log((int) $request->user['sub'], 'meter.create', 'meters', $meter['id'], ['number' => $meter['number']]);  // журнал (ПР №11)
+        Response::created($meter);
     }
 
     public function update(Request $request): void
     {
         Meter::findOrFail($request->id());
         $data = $this->validated($request->json(), $request->id());
-        Response::json(Meter::update($request->id(), $data));
+        $meter = Meter::update($request->id(), $data);
+        Audit::log((int) $request->user['sub'], 'meter.update', 'meters', $meter['id'], ['number' => $meter['number'], 'status' => $meter['status']]);
+        Response::json($meter);
     }
 
     public function destroy(Request $request): void
     {
-        Meter::findOrFail($request->id());
+        $meter = Meter::findOrFail($request->id());
         if (Reading::count('t.meter_id = :id', ['id' => $request->id()]) > 0) {
             throw new HttpException('По счётчику есть показания: удаление невозможно, выведите его из эксплуатации', 409);
         }
         Meter::delete($request->id());
+        Audit::log((int) $request->user['sub'], 'meter.delete', 'meters', $meter['id'], ['number' => $meter['number']]);
         Response::noContent();
     }
 

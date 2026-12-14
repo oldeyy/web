@@ -113,6 +113,24 @@ check 'PHP-файл под видом .jpg отклонён' 422 $CODE
 req DELETE /readings/1/photo '' "$ADMIN";                             check 'DELETE /readings/1/photo' 200 $CODE
 rm -f "$IMG" "$FAKE"
 
+echo "== ПР №11: пользователи, роли, журнал действий"
+req POST /users '{"name":"Тест Сотрудник","phone":"+7 901 555-44-33","password":"secret123","role":"operator"}' "$OPER"
+check 'Оператор не может создать сотрудника' 403 $CODE
+req POST /users '{"name":"Тест Сотрудник","phone":"+7 901 555-44-33","password":"123","role":"operator"}' "$ADMIN"
+check 'Короткий пароль сотрудника' 422 $CODE
+req POST /users '{"name":"Тест Сотрудник","phone":"+7 901 555-44-33","password":"secret123","role":"operator"}' "$ADMIN"
+check 'POST /users (администратор)' 201 $CODE; SID=$(echo "$BODY" | jq .id)
+req POST /users '{"name":"Дубль","phone":"8 901 555 44 33","password":"secret123","role":"operator"}' "$ADMIN"
+check 'Дубликат телефона' 409 $CODE
+req PUT /users/$SID '{"status":"blocked"}' "$OPER";                   check 'Оператор не может заблокировать' 403 $CODE
+req PUT /users/$SID/role '{"role":"admin"}' "$ADMIN";                 check "PUT /users/$SID/role → admin" 200 $CODE
+req GET '/audit-log?page=1' '' "$OPER";                               check 'Оператор не видит журнал' 403 $CODE
+req GET '/audit-log?page=1&action=user.role' '' "$ADMIN";             check 'GET /audit-log?action=user.role' 200 $CODE
+check 'Смена роли записана в журнал' admin "$(echo "$BODY" | jq -r '.data[0].details.to')"
+req DELETE /users/$SID '' "$ADMIN";                                   check "DELETE /users/$SID" 204 $CODE
+req GET '/users?page=1&perPage=5&role=abonent&sort=name&order=asc' '' "$ADMIN"
+check 'Постраничный список пользователей' 5 "$(echo "$BODY" | jq '.data | length')"
+
 echo "== Прочие ошибки"
 req GET /unknown '' "$ADMIN";                                          check 'Неизвестный маршрут' 404 $CODE
 req PATCH /readings '' "$ADMIN";                                       check 'Неподдерживаемый метод' 405 $CODE
