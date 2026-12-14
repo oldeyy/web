@@ -1,0 +1,320 @@
+/*
+ * Стили личного кабинета абонента — дополнение к style.css.
+ * Здесь то, чего не было в статичном макете: меню профиля, бейджи статусов,
+ * уведомления, состояния «загрузка / пусто / ошибка», кнопки формы, поле фото.
+ */
+
+/* Атрибут hidden должен скрывать элемент, даже если у класса задан display */
+[hidden] {
+    display: none !important;
+}
+
+/* ===== Кнопки ===== */
+
+/* В style.css .btn--primary — белая кнопка для синего CTA-блока.
+   На белых карточках (формы, фильтры) нужна залитая синяя кнопка. */
+.form-card .btn--primary,
+.filter-actions .btn--primary,
+.login-card .btn--primary,
+.btn--solid {
+    background: var(--primary);
+    color: #fff;
+    border: 1px solid var(--primary);
+}
+
+.form-card .btn--primary:hover,
+.filter-actions .btn--primary:hover,
+.login-card .btn--primary:hover,
+.btn--solid:hover {
+    background: #1d4ed8;
+    color: #fff;
+}
+
+.btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.btn--secondary {
+    background: var(--gray-100);
+    color: var(--gray-700);
+    border: 1px solid var(--gray-300);
+}
+
+.btn--secondary:hover {
+    background: var(--gray-200);
+}
+
+.btn--small {
+    padding: 6px 12px;
+    font-size: 0.875rem;
+}
+
+.btn--link {
+    background: none;
+    border: none;
+    color: var(--primary);
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline;
+    font: inherit;
+}
+
+/* ===== Меню профиля в шапке ===== */
+
+.user-profile {
+    position: relative;
+}
+
+.profile-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    z-index: 50;
+    width: 280px;
+    padding: var(--spacing-md);
+    background: #fff;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.875rem;
+    color: var(--gray-600);
+}
+
+.profile-menu[hidden] {
+    display: none;
+}
+
+.profile-menu__name {
+    font-weight: 600;
+    font-size: 1rem;
+    color: var(--gray-900);
+}
+
+.profile-menu__logout {
+    margin-top: 6px;
+}
+
+/* ===== Бейджи статусов (показания, квитанции) ===== */
+
+.status-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.status-badge--success { background: #d1fae5; color: #065f46; }
+.status-badge--warning { background: #fef3c7; color: #92400e; }
+.status-badge--error { background: #fee2e2; color: #991b1b; }
+.status-badge--muted { background: var(--gray-100); color: var(--gray-600); }
+
+/* ===== Уведомления (alert) ===== */
+
+.alert {
+    padding: 12px 16px;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    margin-bottom: var(--spacing-md);
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+.alert--info { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
+.alert--success { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+.alert--warning { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.alert--error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+
+.alert[hidden] {
+    display: none;
+}
+
+.alerts {
+    margin-bottom: var(--spacing-lg);
+}
+
+/* ===== Загрузка и пустые состояния ===== */
+
+.state-cell {
+    text-align: center;
+    color: var(--gray-500);
+    padding: var(--spacing-xl) var(--spacing-md) !important;
+}
+
+.skeleton {
+    display: inline-block;
+    min-width: 80px;
+    height: 1em;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--gray-100), var(--gray-200), var(--gray-100));
+    background-size: 200% 100%;
+    animation: skeleton 1.2s infinite;
+}
+
+@keyframes skeleton {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+}
+
+/* ===== Главная: карточки, долг, сообщения УК ===== */
+
+.resource-card__hint {
+    font-size: 0.8rem;
+    color: var(--gray-500);
+    margin-top: 4px;
+}
+
+.notifications {
+    margin-top: var(--spacing-xl);
+}
+
+.notifications__list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: var(--spacing-sm);
+}
+
+.notification {
+    background: #fff;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-md);
+    padding: 12px 16px;
+}
+
+.notification__title {
+    font-weight: 600;
+    color: var(--gray-900);
+}
+
+.notification__text {
+    color: var(--gray-600);
+    font-size: 0.9rem;
+    margin-top: 2px;
+}
+
+.notification__date {
+    color: var(--gray-400, #9ca3af);
+    font-size: 0.8rem;
+    margin-top: 4px;
+}
+
+/* ===== Форма передачи показаний ===== */
+
+/* Красная рамка :invalid из style.css — только после попытки отправки или ввода,
+   а не сразу при открытии пустой формы */
+#meterReadingForm:not(.was-validated) .form-control:invalid {
+    border-color: var(--gray-300);
+}
+
+.form-control.is-invalid {
+    border-color: var(--error) !important;
+}
+
+.error-feedback.is-visible {
+    display: block;
+}
+
+.form-hint {
+    font-size: 0.85rem;
+    color: var(--gray-500);
+    margin-top: 4px;
+}
+
+.photo-input {
+    display: block;
+    width: 100%;
+    padding: 10px;
+    border: 1px dashed var(--gray-300);
+    border-radius: var(--radius-md);
+    background: var(--gray-50);
+}
+
+.photo-preview {
+    margin-top: 8px;
+    max-width: 220px;
+    max-height: 160px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--gray-200);
+}
+
+.photo-preview[hidden] {
+    display: none;
+}
+
+/* ===== Архив ===== */
+
+/* Числа с единицами («1 350 ₽», «332 кВт·ч») не переносим на две строки */
+.data-table td {
+    white-space: nowrap;
+}
+
+.data-table td .form-hint {
+    white-space: normal;
+}
+
+.archive-summary {
+    color: var(--gray-600);
+    margin-bottom: var(--spacing-md);
+}
+
+.photo-link {
+    font-size: 0.85rem;
+}
+
+.pagination__link[aria-disabled="true"] {
+    opacity: 0.4;
+    pointer-events: none;
+}
+
+/* ===== Квитанция ===== */
+
+.receipt-sheet {
+    background: #fff;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-xl);
+    padding: var(--spacing-xl);
+    max-width: 900px;
+}
+
+.receipt-sheet__head {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--spacing-lg);
+    flex-wrap: wrap;
+    margin-bottom: var(--spacing-lg);
+}
+
+.receipt-sheet__head p {
+    margin: 2px 0;
+    color: var(--gray-600);
+}
+
+.receipt-sheet__total {
+    text-align: right;
+    font-size: 1.25rem;
+    margin-top: var(--spacing-md);
+}
+
+.receipt-actions {
+    display: flex;
+    gap: var(--spacing-md);
+    margin-bottom: var(--spacing-lg);
+    flex-wrap: wrap;
+}
+
+@media print {
+    .header, .breadcrumbs, .footer, .receipt-actions, .no-print {
+        display: none !important;
+    }
+    .receipt-sheet {
+        border: none;
+        padding: 0;
+    }
+}

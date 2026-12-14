@@ -19,19 +19,33 @@ class Auth
             throw new HttpException('Токен отозван, авторизуйтесь снова', 401);
         }
 
-        // Пользователя могли заблокировать или понизить в правах после выдачи токена
+        // Пользователя могли заблокировать или удалить после выдачи токена
         $user = User::findRaw((int) ($payload['sub'] ?? 0));
-        if (!$user || $user['status'] !== 'active' || !in_array($user['role'], User::STAFF_ROLES, true)) {
+        if (!$user || $user['status'] !== 'active') {
             throw new HttpException('Доступ запрещён', 403);
         }
 
         return $payload + ['role_actual' => $user['role']];
     }
 
-    /** $roles = [] — достаточно быть сотрудником; иначе роль должна входить в список. */
+    /**
+     * Проверка роли. Роль берётся из базы (role_actual), а не из токена: если администратор
+     * сменил пользователю роль, старый токен сразу перестаёт давать прежние права.
+     *   $roles = []           — любой сотрудник (администратор или оператор), админ-панель;
+     *   $roles = ['admin']    — только администратор;
+     *   $roles = ['abonent']  — только абонент, личный кабинет на публичном сайте.
+     */
     public static function requireRole(array $user, array $roles): void
     {
-        if ($roles && !in_array($user['role_actual'], $roles, true)) {
+        $role = $user['role_actual'];
+        if ($roles === []) {
+            // Абонент с токеном личного кабинета не может обращаться к API админ-панели
+            if (!in_array($role, User::STAFF_ROLES, true)) {
+                throw new HttpException('Доступ запрещён', 403);
+            }
+            return;
+        }
+        if (!in_array($role, $roles, true)) {
             throw new HttpException('Недостаточно прав для выполнения операции', 403);
         }
     }

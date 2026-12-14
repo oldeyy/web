@@ -59,6 +59,9 @@ function describe(entry) {
       return d.comment ? `Причина: ${d.comment}` : ''
     case 'reading.update':
       return d.current ? `Показания: ${d.current.from} → ${d.current.to}` : ''
+    case 'reading.submit':
+      // Показание из личного кабинета; replaced — абонент исправил ещё не проверенное показание
+      return `Счётчик № ${d.meter}: ${d.current}` + (d.replaced !== undefined ? ` (было ${d.replaced})` : '')
     case 'notification.send':
       return d.userId ? `Абоненту #${d.userId}` : 'Всем абонентам'
     default:

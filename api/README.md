@@ -80,6 +80,8 @@ php -S localhost:8080 api/dev-router.php
 | POST, PUT, DELETE | `/api/tariffs[/{id}]` | admin | Изменение тарифов |
 | GET | `/api/receipts`, `/api/receipts/{id}` | сотрудник | Квитанции (`?status=&period=&userId=`) |
 | PUT | `/api/receipts/{id}` | сотрудник | Статус оплаты |
+| POST | `/api/cabinet/login` | все | Вход абонента в личный кабинет сайта |
+| GET, POST | `/api/cabinet/...` | абонент | Личный кабинет: `me`, `summary`, `meters`, `readings`, `readings/{id}/photo`, `receipts[/{id}]`, `notifications`, `logout` |
 
 Коды ответов: 200, 201 (создано), 204 (без тела), 400 (неверный запрос), 401 (нет/неверный/истёкший/отозванный токен),
 403 (недостаточно прав), 404, 405, 409 (конфликт), 422 (валидация), 500.
@@ -87,7 +89,7 @@ php -S localhost:8080 api/dev-router.php
 ## Тестирование
 
 ```sh
-bash api/tests/smoke.sh http://localhost:8080/api   # 71 проверка работающего API
+bash api/tests/smoke.sh http://localhost:8080/api   # 102 проверки работающего API (включая личный кабинет)
 cd api && phpunit                                   # 19 unit-тестов: JWT, Validator, ListQuery, телефоны
 ```
 

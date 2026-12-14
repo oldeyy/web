@@ -1,13 +1,15 @@
 <?php
 /**
  * Таблица маршрутов API: метод, шаблон пути, обработчик [Контроллер, метод], требуемые роли.
- * Роли: null — без авторизации; [] — любой авторизованный сотрудник; ['admin'] — только администратор.
+ * Роли: null — без авторизации; [] — любой авторизованный сотрудник; ['admin'] — только администратор;
+ * ['abonent'] — только абонент (личный кабинет).
  */
 
 $router = new Router();
 
 $staff = [];          // admin и operator
 $admin = ['admin'];
+$abonent = ['abonent']; // личный кабинет на публичном сайте
 
 // Служебное
 $router->get('/', [IndexController::class, 'index'], null);
@@ -16,6 +18,19 @@ $router->get('/', [IndexController::class, 'index'], null);
 $router->post('/auth/login', [AuthController::class, 'login'], null);
 $router->post('/auth/logout', [AuthController::class, 'logout'], $staff);
 $router->get('/auth/me', [AuthController::class, 'me'], $staff);
+
+// Личный кабинет абонента (публичный сайт): только свои счётчики, показания и квитанции
+$router->post('/cabinet/login', [CabinetController::class, 'login'], null);
+$router->post('/cabinet/logout', [CabinetController::class, 'logout'], $abonent);
+$router->get('/cabinet/me', [CabinetController::class, 'me'], $abonent);
+$router->get('/cabinet/summary', [CabinetController::class, 'summary'], $abonent);
+$router->get('/cabinet/meters', [CabinetController::class, 'meters'], $abonent);
+$router->get('/cabinet/readings', [CabinetController::class, 'readings'], $abonent);
+$router->post('/cabinet/readings', [CabinetController::class, 'submit'], $abonent);
+$router->post('/cabinet/readings/{id}/photo', [CabinetController::class, 'uploadPhoto'], $abonent);
+$router->get('/cabinet/receipts', [CabinetController::class, 'receipts'], $abonent);
+$router->get('/cabinet/receipts/{id}', [CabinetController::class, 'receipt'], $abonent);
+$router->get('/cabinet/notifications', [CabinetController::class, 'notifications'], $abonent);
 
 // Дашборд
 $router->get('/dashboard', [DashboardController::class, 'index'], $staff);

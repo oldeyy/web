@@ -1,282 +1,287 @@
-(function() {
-    'use strict';
+/**
+ * Архив показаний (archive.html).
+ *
+ * Данные:
+ *   GET /api/cabinet/readings?page=&perPage=&meterId=&resource=&status=&period= — показания абонента
+ *     постранично: ответ { data: [...], meta: { page, pages, total } };
+ *   GET /api/cabinet/meters   — для списка «№ счетчика» в фильтре;
+ *   GET /api/cabinet/receipts — квитанции (ссылка «Квитанция» у показаний того же месяца).
+ *
+ * Фильтры и номер страницы хранятся в адресе (archive.html?resource=water&page=2):
+ * ссылку можно сохранить в закладки, а кнопка «Назад» браузера возвращает прежний фильтр.
+ */
+(function () {
+  'use strict';
 
-    // ---------- Функция генерации HTML квитанции на основе макета receipt.html ----------
-    function generateReceiptHTML(rowData) {
-        // rowData должно содержать поля: date, resource, meterNumber, prev, current, consumption, tariff, amount, responsible
-        return `<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <title>Квитанция ${rowData.resource} ${rowData.date}</title>
-    <style>
-        /* Скопированы стили из вашей квитанции (при необходимости уточните) */
-        body {
-            font-family: 'Courier New', Courier, monospace;
-            margin: 20px;
-            background: white;
-            color: black;
-        }
-        .receipt {
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 20px;
-            border: 1px solid #ccc;
-        }
-        .header {
-            margin-bottom: 20px;
-        }
-        .header h2 {
-            margin: 0 0 5px;
-        }
-        .info-row {
-            margin: 5px 0;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 20px 0;
-        }
-        th, td {
-            border: 1px solid #000;
-            padding: 8px;
-            text-align: left;
-        }
-        .total {
-            text-align: right;
-            font-size: 1.2em;
-            margin-top: 20px;
-        }
-        .bank-details {
-            margin-top: 30px;
-            font-size: 0.9em;
-        }
-        .print-btn-container {
-            text-align: center;
-            margin-top: 30px;
-        }
-        .print-btn {
-            padding: 10px 20px;
-            font-size: 16px;
-            background: #2563eb;
-            color: white;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-        .print-btn:hover {
-            background: #1d4ed8;
-        }
-        @media print {
-            .no-print {
-                display: none;
-            }
-            body {
-                margin: 0;
-                padding: 0;
-            }
-            .receipt {
-                border: none;
-                padding: 0;
-            }
-        }
-    </style>
-</head>
-<body>
-    <div class="receipt">
-        <div class="header">
-            <h2>Оплата за ${rowData.date.split('.')[1] || ''} ${rowData.date.split('.')[2] || ''}</h2>
-            <div class="info-row"><strong>Получатель:</strong> ООО "Тмыв"</div>
-            <div class="info-row"><strong>№ Счетчика:</strong> ${rowData.meterNumber}</div>
-            <div class="info-row"><strong>Ответственный за снятие:</strong> ${rowData.responsible}</div>
-            <div class="info-row"><strong>Адрес:</strong> г. Омск, ул. Ленина, д. 10, кв. 42</div>
-        </div>
+  const H = window.Helpers;
+  const Api = window.Api;
+  if (!window.Cabinet.user) return;
 
-        <table>
-            <thead>
-                <tr><th>Дата</th><th>Пред</th><th>Тек</th></tr>
-            </thead>
-            <tbody>
-                <tr><td>${rowData.date}</td><td>${rowData.prev}</td><td>${rowData.current}</td></tr>
-            </tbody>
-        </table>
+  const PER_PAGE = 10;
+  const FILTERS = ['meterId', 'resource', 'status', 'period'];
 
-        <div style="margin: 20px 0;">
-            <h3>Квитанция об оплате за ${rowData.date.split('.')[1] || ''} ${rowData.date.split('.')[2] || ''}</h3>
-            <div class="info-row"><strong>№ Счетчика:</strong> ${rowData.meterNumber}</div>
-            <div class="info-row"><strong>Ответственный за снятие:</strong> ${rowData.responsible}</div>
-            <div class="info-row"><strong>Адрес:</strong> г. Омск, ул. Ленина, д. 10, кв. 42</div>
-        </div>
+  const $ = (id) => document.getElementById(id);
+  const form = $('filterForm');
+  const tbody = document.querySelector('#archiveTable tbody');
+  const cards = $('archiveCards');
 
-        <table>
-            <thead>
-                <tr><th>Услуги</th><th>Объем потреб., м³</th><th>Тариф, руб/м³</th><th>Сумма, руб.</th></tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <td>${rowData.resource}</td>
-                    <td>${rowData.consumption}</td>
-                    <td>${rowData.tariff}</td>
-                    <td>${rowData.amount}</td>
-                </tr>
-                <tr>
-                    <td colspan="3" style="text-align:right;"><strong>Всего к оплате</strong></td>
-                    <td><strong>${rowData.amount}</strong></td>
-                </tr>
-            </tbody>
-        </table>
+  let receiptsByPeriod = {}; // '2026-11' → квитанция
 
-        <div class="bank-details">
-            <div><strong>ИНН:</strong> 7730263950</div>
-            <div><strong>П/О:</strong> 693014</div>
-            <div><strong>БИК:</strong> 04452060</div>
-            <div><strong>р/с:</strong> 40702810837924156700</div>
-            <div><strong>к/с:</strong> 30101810500000000600</div>
-        </div>
+  // ---------------------------------------------------------------- состояние в адресе
 
-        <div style="margin-top: 20px; text-align: right;">
-            <strong>За водоснабжение</strong><br>
-            Всего к оплате: <strong>${rowData.amount} р.</strong>
-        </div>
+  /** Текущие фильтры из адреса страницы. */
+  function readState() {
+    const params = new URLSearchParams(location.search);
+    const state = { page: Math.max(1, Number(params.get('page')) || 1) };
+    FILTERS.forEach((f) => { state[f] = params.get(f) || ''; });
+    return state;
+  }
 
-        <!-- Дополнительный отрывной блок (как в макете) -->
-        <div style="margin-top: 40px; border-top: 1px dashed #000; padding-top: 20px;">
-            <table>
-                <tr><th>Дата</th><th>Пред</th><th>Тек</th></tr>
-                <tr><td>${rowData.date}</td><td>${rowData.prev}</td><td>${rowData.current}</td></tr>
-            </table>
-        </div>
+  /** Записать фильтры в адрес (без перезагрузки страницы) и загрузить данные. */
+  function go(state, push = true) {
+    const params = new URLSearchParams();
+    FILTERS.forEach((f) => { if (state[f]) params.set(f, state[f]); });
+    if (state.page > 1) params.set('page', state.page);
+    const url = location.pathname + (params.toString() ? '?' + params : '');
+    if (push) history.pushState(null, '', url);
+    load(state);
+  }
 
-        <div class="print-btn-container no-print">
-            <button class="print-btn" onclick="window.print()">🖨️ Печать квитанции</button>
-            <button class="print-btn" onclick="window.close()" style="background:#6b7280; margin-left:10px;">Закрыть</button>
-        </div>
-    </div>
-    <script>
-        // Автоматически запускаем печать при загрузке (можно раскомментировать)
-        // window.onload = function() { window.print(); };
-    <\/script>
-</body>
-</html>`;
+  /** Подставить значения фильтров в выпадающие списки. */
+  function fillForm(state) {
+    FILTERS.forEach((f) => { form.elements[f].value = state[f]; });
+  }
+
+  // ---------------------------------------------------------------- списки фильтров
+
+  function fillPeriods() {
+    // Последние 12 месяцев и три последних года
+    const select = $('periodFilter');
+    const now = new Date();
+    const options = [];
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const label = H.monthName(ym);
+      options.push(`<option value="${ym}">${label[0].toUpperCase() + label.slice(1)}</option>`);
+    }
+    for (let i = 0; i < 3; i++) {
+      const y = now.getFullYear() - i;
+      options.push(`<option value="${y}">${y} год</option>`);
+    }
+    select.insertAdjacentHTML('beforeend', options.join(''));
+  }
+
+  async function fillMeters() {
+    const meters = await Api.get('/cabinet/meters');
+    $('meterFilter').insertAdjacentHTML('beforeend', meters.map((m) =>
+      `<option value="${m.id}">${H.esc(m.number)} (${H.RESOURCES[m.resource].label})</option>`).join(''));
+  }
+
+  // ---------------------------------------------------------------- таблица и карточки
+
+  /** Ссылка на квитанцию за месяц показания (если квитанция уже выставлена). */
+  function receiptLink(reading, mobile) {
+    const receipt = reading.status === 'approved' && receiptsByPeriod[reading.date.slice(0, 7)];
+    if (!receipt) return '<span class="form-hint">—</span>';
+    const cls = mobile ? 'btn btn--small btn--outline print-receipt-btn-mobile' : 'print-receipt-btn';
+    return `<a class="${cls}" href="/receipt.html?id=${receipt.id}" title="Квитанция за ${H.monthName(receipt.period)}">🖨️ Квитанция</a>`;
+  }
+
+  function photoLink(r) {
+    return r.photoUrl ? ` <a class="photo-link" href="${H.esc(r.photoUrl)}" target="_blank" rel="noopener" title="Фото счётчика">📷</a>` : '';
+  }
+
+  function render(page) {
+    const rows = page.data;
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="10" class="state-cell">По выбранным условиям показаний нет</td></tr>';
+      cards.innerHTML = '<p class="state-cell">По выбранным условиям показаний нет</p>';
+      return;
     }
 
-    // Функция извлечения данных из строки таблицы
-    function getRowDataFromTable(row) {
-        const cells = row.querySelectorAll('td');
-        if (cells.length < 9) return null;
-        return {
-            date: cells[0].textContent.trim(),
-            resource: cells[1].textContent.trim(),
-            meterNumber: cells[2].textContent.trim(),
-            prev: cells[3].textContent.trim(),
-            current: cells[4].textContent.trim(),
-            consumption: cells[5].textContent.trim(),
-            tariff: cells[6].textContent.trim(),
-            amount: cells[7].textContent.trim(),
-            responsible: cells[8].textContent.trim()
-        };
-    }
+    tbody.innerHTML = rows.map((r) => {
+      const unit = H.RESOURCES[r.resource].unit;
+      return `
+        <tr data-id="${r.id}">
+          <td>${H.formatDate(r.date)}${photoLink(r)}</td>
+          <td>${H.resourceBadge(r.resource)}</td>
+          <td>${H.esc(r.meterNumber)}</td>
+          <td>${H.formatNumber(r.prev)}</td>
+          <td>${H.formatNumber(r.current)}</td>
+          <td>${H.formatNumber(r.consumption)} ${unit}</td>
+          <td>${H.formatNumber(r.tariff, 2)}</td>
+          <td><strong>${H.formatMoney(r.amount)}</strong></td>
+          <td>${H.statusBadge(r.status)}${r.comment ? `<div class="form-hint">${H.esc(r.comment)}</div>` : ''}</td>
+          <td class="no-print">${receiptLink(r, false)}</td>
+        </tr>`;
+    }).join('');
 
-    // Извлечение данных из мобильной карточки
-    function getRowDataFromCard(card) {
-        const rows = card.querySelectorAll('.archive-card__row');
-        const data = {};
-        rows.forEach(r => {
-            const spans = r.querySelectorAll('span');
-            if (spans.length >= 2) {
-                const key = spans[0].textContent.replace(':', '').trim();
-                data[key] = spans[1].textContent.trim();
-            }
-        });
-        return {
-            date: data['Дата'] || '',
-            resource: data['Ресурс'] || '',
-            meterNumber: data['№ счетчика'] || '',
-            prev: data['Пред.'] || '',
-            current: data['Текущ.'] || '',
-            consumption: data['Расход'] || '',
-            tariff: data['Тариф'] || '',
-            amount: data['Сумма'] || '',
-            responsible: data['Ответственный'] || ''
-        };
-    }
+    cards.innerHTML = rows.map((r) => {
+      const unit = H.RESOURCES[r.resource].unit;
+      return `
+        <div class="archive-card" data-id="${r.id}">
+          <div class="archive-card__row"><span>Дата:</span> ${H.formatDate(r.date)}${photoLink(r)}</div>
+          <div class="archive-card__row"><span>Ресурс:</span> ${H.RESOURCES[r.resource].label}</div>
+          <div class="archive-card__row"><span>№ счетчика:</span> ${H.esc(r.meterNumber)}</div>
+          <div class="archive-card__row"><span>Пред.:</span> ${H.formatNumber(r.prev)}</div>
+          <div class="archive-card__row"><span>Текущ.:</span> ${H.formatNumber(r.current)}</div>
+          <div class="archive-card__row"><span>Расход:</span> ${H.formatNumber(r.consumption)} ${unit}</div>
+          <div class="archive-card__row"><span>Тариф:</span> ${H.formatNumber(r.tariff, 2)} ₽</div>
+          <div class="archive-card__row"><span>Сумма:</span> ${H.formatMoney(r.amount)}</div>
+          <div class="archive-card__row"><span>Ответственный:</span> ${H.esc(r.responsible)}</div>
+          <div class="archive-card__row"><span>Статус:</span> ${H.statusBadge(r.status)}</div>
+          ${r.comment ? `<div class="archive-card__row"><span>Комментарий:</span> ${H.esc(r.comment)}</div>` : ''}
+          ${receiptLink(r, true).includes('<a') ? receiptLink(r, true) : ''}
+        </div>`;
+    }).join('');
+  }
 
-    function openReceiptPrint(rowData) {
-        if (!rowData) return;
-        const html = generateReceiptHTML(rowData);
-        const win = window.open('', '_blank', 'width=900,height=700');
-        win.document.write(html);
-        win.document.close();
-        win.focus();
-        // Небольшая задержка для рендеринга перед печатью
-        setTimeout(() => {
-            win.print();
-        }, 300);
+  /** Номера страниц: 1 … 4 [5] 6 … 12 */
+  function renderPagination(meta, state) {
+    const nav = $('pagination');
+    if (meta.pages <= 1) {
+      nav.innerHTML = '';
+      return;
     }
+    const pages = [];
+    for (let p = 1; p <= meta.pages; p++) {
+      if (p === 1 || p === meta.pages || Math.abs(p - meta.page) <= 1) pages.push(p);
+      else if (pages[pages.length - 1] !== '…') pages.push('…');
+    }
+    const link = (p, text, extra = '') => `<li><a href="#" class="pagination__link ${extra}" data-page="${p}"`
+      + `${p < 1 || p > meta.pages ? ' aria-disabled="true"' : ''}${p === meta.page && !extra ? ' aria-current="page"' : ''}>${text}</a></li>`;
 
-    // ---------- Навешиваем обработчики на кнопки "Квитанция" ----------
-    // Таблица (десктоп)
-    document.querySelectorAll('#archiveTable tbody tr').forEach(row => {
-        const btn = row.querySelector('.print-receipt-btn');
-        if (btn) {
-            btn.addEventListener('click', (e) => {
-                e.preventDefault();
-                openReceiptPrint(getRowDataFromTable(row));
-            });
-        }
+    nav.innerHTML = '<ul class="pagination__list">'
+      + link(meta.page - 1, '←', 'pagination__link--prev')
+      + pages.map((p) => (p === '…'
+        ? '<li><span class="pagination__dots">...</span></li>'
+        : link(p, p).replace('pagination__link ', p === meta.page ? 'pagination__link active ' : 'pagination__link ')))
+        .join('')
+      + link(meta.page + 1, '→', 'pagination__link--next')
+      + '</ul>';
+
+    nav.querySelectorAll('[data-page]').forEach((a) => {
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        go({ ...state, page: Number(a.dataset.page) });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
     });
+  }
 
-    // Мобильные карточки
-    document.querySelectorAll('.archive-card').forEach(card => {
-        const btn = card.querySelector('.print-receipt-btn-mobile');
-        if (btn) {
-            btn.addEventListener('click', (e) => {
-                e.preventDefault();
-                openReceiptPrint(getRowDataFromCard(card));
-            });
-        }
-    });
+  // ---------------------------------------------------------------- загрузка
 
-    // ---------- Остальные функции (экспорт, фильтры) ----------
-    const exportExcelBtn = document.getElementById('exportExcelBtn');
-    if (exportExcelBtn) {
-        exportExcelBtn.addEventListener('click', function() {
-            const table = document.getElementById('archiveTable');
-            const html = table.outerHTML;
-            const blob = new Blob([html], { type: 'application/vnd.ms-excel' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'archive.xls';
-            a.click();
-            URL.revokeObjectURL(url);
-        });
+  async function load(state) {
+    fillForm(state);
+    tbody.innerHTML = '<tr><td colspan="10" class="state-cell">Загрузка…</td></tr>';
+    try {
+      const page = await Api.get('/cabinet/readings', { ...pick(state), page: state.page, perPage: PER_PAGE });
+      // Страница за пределами списка (например, после смены фильтра) — переходим на последнюю
+      if (page.meta.pages > 0 && state.page > page.meta.pages) {
+        go({ ...state, page: page.meta.pages }, false);
+        return;
+      }
+      render(page);
+      renderPagination(page.meta, state);
+      $('archiveSummary').textContent = page.meta.total
+        ? `Найдено показаний: ${page.meta.total}. Страница ${page.meta.page} из ${page.meta.pages}.`
+        : '';
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="10" class="state-cell">Ошибка загрузки: ${H.esc(err.message)}</td></tr>`;
+      cards.innerHTML = '';
     }
+  }
 
-    const exportPdfBtn = document.getElementById('exportPdfBtn');
-    if (exportPdfBtn) {
-        exportPdfBtn.addEventListener('click', function() {
-            window.print();
-        });
+  function pick(state) {
+    const out = {};
+    FILTERS.forEach((f) => { out[f] = state[f]; });
+    return out;
+  }
+
+  async function loadReceipts() {
+    const body = $('receiptsBody');
+    try {
+      const receipts = await Api.get('/cabinet/receipts');
+      receiptsByPeriod = {};
+      receipts.forEach((r) => { receiptsByPeriod[r.period] = r; });
+      body.innerHTML = receipts.length ? receipts.map((r) => `
+        <tr>
+          <td>${H.monthName(r.period)}</td>
+          <td>${H.formatDate(r.issuedAt)}</td>
+          <td><strong>${H.formatMoney(r.amount)}</strong></td>
+          <td>${H.statusBadge(r.status, H.RECEIPT_STATUSES)}</td>
+          <td><a class="print-receipt-btn" href="/receipt.html?id=${r.id}">🖨️ Открыть</a></td>
+        </tr>`).join('') : '<tr><td colspan="5" class="state-cell">Квитанций пока нет</td></tr>';
+    } catch (err) {
+      body.innerHTML = `<tr><td colspan="5" class="state-cell">Ошибка загрузки: ${H.esc(err.message)}</td></tr>`;
     }
+  }
 
-    const applyFilterBtn = document.getElementById('applyFilterBtn');
-    if (applyFilterBtn) {
-        applyFilterBtn.addEventListener('click', function() {
-            const meter = document.getElementById('meterFilter').value;
-            const type = document.getElementById('typeFilter').value;
-            const period = document.getElementById('periodFilter').value;
-            alert(`Применены фильтры:\nСчетчик: ${meter || 'все'}\nТип: ${type || 'все'}\nПериод: ${period || 'все время'}`);
-        });
+  // ---------------------------------------------------------------- экспорт
+
+  /** Все записи по текущему фильтру (не только текущая страница) — по 100 за запрос. */
+  async function fetchAll() {
+    const filters = pick(readState());
+    const all = [];
+    let page = 1;
+    let pages = 1;
+    do {
+      const res = await Api.get('/cabinet/readings', { ...filters, page, perPage: 100 });
+      all.push(...res.data);
+      pages = res.meta.pages;
+      page++;
+    } while (page <= pages);
+    return all;
+  }
+
+  /**
+   * Экспорт в Excel: HTML-таблица с типом application/vnd.ms-excel —
+   * Excel открывает такой файл как обычную таблицу. BOM (﻿) нужен для кириллицы.
+   */
+  async function exportExcel() {
+    const btn = $('exportExcelBtn');
+    btn.disabled = true;
+    try {
+      const rows = await fetchAll();
+      const head = ['Дата', 'Ресурс', '№ счётчика', 'Пред.', 'Текущ.', 'Расход', 'Ед.', 'Тариф', 'Сумма', 'Статус', 'Ответственный'];
+      const body = rows.map((r) => [
+        H.formatDate(r.date), H.RESOURCES[r.resource].label, r.meterNumber, r.prev, r.current, r.consumption,
+        H.RESOURCES[r.resource].unit, r.tariff, r.amount, H.READING_STATUSES[r.status].label, r.responsible,
+      ]);
+      const html = '<html><head><meta charset="UTF-8"></head><body><table border="1">'
+        + '<tr>' + head.map((h) => `<th>${h}</th>`).join('') + '</tr>'
+        + body.map((row) => '<tr>' + row.map((c) => `<td>${H.esc(c)}</td>`).join('') + '</tr>').join('')
+        + '</table></body></html>';
+      const blob = new Blob(['﻿' + html], { type: 'application/vnd.ms-excel' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `archive_${H.today()}.xls`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (err) {
+      alert('Не удалось выгрузить архив: ' + err.message);
+    } finally {
+      btn.disabled = false;
     }
+  }
 
-    const resetFilterBtn = document.getElementById('resetFilterBtn');
-    if (resetFilterBtn) {
-        resetFilterBtn.addEventListener('click', function() {
-            document.getElementById('meterFilter').value = '';
-            document.getElementById('typeFilter').value = '';
-            document.getElementById('periodFilter').value = '';
-        });
-    }
+  // ---------------------------------------------------------------- события
 
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const state = { page: 1 };
+    FILTERS.forEach((f) => { state[f] = form.elements[f].value; });
+    go(state);
+  });
+  $('resetFilterBtn').addEventListener('click', () => go({ page: 1 }));
+  $('exportExcelBtn').addEventListener('click', exportExcel);
+  // PDF: диалог печати браузера → «Сохранить как PDF» (лишнее скрывает print.css)
+  $('exportPdfBtn').addEventListener('click', () => window.print());
+  // Кнопки «Назад/Вперёд» браузера
+  window.addEventListener('popstate', () => load(readState()));
+
+  // Запуск: списки фильтров и квитанции, затем — показания
+  fillPeriods();
+  Promise.all([fillMeters().catch(() => {}), loadReceipts()]).then(() => load(readState()));
 })();
